@@ -122,7 +122,8 @@ static int lock_registry_find_or_add(const wchar_t* name) {
 /* --- error translation ------------------------------------------------- */
 
 /* Translate a Win32 error code (GetLastError) into a negative errno value,
- * matching the 0/-errno convention of the tt_kmd_lib.h API. */
+ * matching the 0/-errno convention of the tt_kmd_lib.h API. States of the
+ * device get the errno that tt-kmd uses for them. */
 static int win_err_to_errno(DWORD err) {
     switch (err) {
         case ERROR_SUCCESS:
@@ -132,7 +133,14 @@ static int win_err_to_errno(DWORD err) {
         case ERROR_NO_MORE_ITEMS:
         case ERROR_DEVICE_NOT_CONNECTED:
         case ERROR_NOT_FOUND:
+        case ERROR_DEV_NOT_EXIST:                  /* the card is off the bus */
+        case ERROR_DEVICE_REMOVED:                 /* the handle is older than the last reset or sleep */
+        case ERROR_DEVICE_REINITIALIZATION_NEEDED: /* the card is hung or being reset */
             return -ENODEV;
+        case ERROR_NOT_READY: /* the card's firmware is still starting */
+            return -EAGAIN;
+        case ERROR_SEM_TIMEOUT: /* the firmware did not answer in time */
+            return -ETIMEDOUT;
         case ERROR_ACCESS_DENIED:
         case ERROR_SHARING_VIOLATION:
             return -EACCES;
