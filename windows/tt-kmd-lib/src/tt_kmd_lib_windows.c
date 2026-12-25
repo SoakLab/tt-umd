@@ -689,7 +689,8 @@ static void fill_tlb_config(TTWIND_NOC_TLB_CONFIG* out, const tt_noc_addr_config
     out->StaticVc = config->static_vc;
 }
 
-int tt_windows_configure_tlb(tt_device_t* dev, uint32_t tlb_id, const tt_noc_addr_config_t* config) {
+int tt_windows_configure_tlb(
+    tt_device_t* dev, uint32_t tlb_id, const tt_noc_addr_config_t* config, enum tt_windows_tlb_direction direction) {
     if (dev == NULL || config == NULL) {
         return -EINVAL;
     }
@@ -698,7 +699,17 @@ int tt_windows_configure_tlb(tt_device_t* dev, uint32_t tlb_id, const tt_noc_add
     memset(&in, 0, sizeof(in));
     in.TlbId = tlb_id;
     fill_tlb_config(&in.Config, config);
-    return ttwind_ioctl(dev->handle, IOCTL_TTWIND_CONFIGURE_TLB, &in, sizeof(in), NULL, 0);
+    in.Config.Direction = (unsigned char)direction;
+
+    int ret = ttwind_ioctl(dev->handle, IOCTL_TTWIND_CONFIGURE_TLB, &in, sizeof(in), NULL, 0);
+    if (ret == -EINVAL && direction != TT_WINDOWS_TLB_BOTH) {
+        /* A tt-wind that does not know Direction refuses it. It would also put reads and writes on the same
+         * static channel, so let the card choose the channel of each access. */
+        in.Config.Direction = TTWIND_TLB_BOTH;
+        in.Config.StaticVc = 0;
+        ret = ttwind_ioctl(dev->handle, IOCTL_TTWIND_CONFIGURE_TLB, &in, sizeof(in), NULL, 0);
+    }
+    return ret;
 }
 
 int tt_tlb_alloc(tt_device_t* dev, size_t size, enum tt_tlb_cache_mode cache, tt_tlb_t** out_tlb) {
@@ -803,7 +814,7 @@ int tt_tlb_map(tt_device_t* dev, tt_tlb_t* tlb, tt_noc_addr_config_t* config) {
     if (config->addr & (tlb->size - 1)) {
         return -EINVAL;
     }
-    return tt_windows_configure_tlb(dev, tlb->id, config);
+    return tt_windows_configure_tlb(dev, tlb->id, config, TT_WINDOWS_TLB_BOTH);
 }
 
 int tt_tlb_map_unicast(tt_device_t* dev, tt_tlb_t* tlb, uint8_t x, uint8_t y, uint64_t addr) {
