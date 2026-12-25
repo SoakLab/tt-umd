@@ -112,6 +112,13 @@ int tt_windows_query_sysmem(tt_device_t* dev, tt_sysmem_info_t* out_info);
  */
 int tt_windows_map_sysmem(tt_device_t* dev, uint64_t offset, uint64_t length, void** out_va);
 
+/** What a TLB window is used for. */
+enum tt_windows_tlb_direction {
+    TT_WINDOWS_TLB_BOTH,  /**< Reads and writes, or not known. */
+    TT_WINDOWS_TLB_WRITE, /**< Unicast or multicast writes. */
+    TT_WINDOWS_TLB_READ,  /**< Unicast reads. */
+};
+
 /**
  * @brief Configure a TLB window by its driver-assigned id.
  *
@@ -123,9 +130,13 @@ int tt_windows_map_sysmem(tt_device_t* dev, uint64_t offset, uint64_t length, vo
  * @param tlb_id Window id from tt_tlb_get_id()
  * @param config NOC address configuration; config->addr must be aligned to the
  *               window size
+ * @param direction What the window is used for. config->static_vc only takes
+ *               effect when this is known, because reads and writes on one
+ *               static virtual channel can crash the PC.
  * @return 0 on success, negative error code on failure
  */
-int tt_windows_configure_tlb(tt_device_t* dev, uint32_t tlb_id, const tt_noc_addr_config_t* config);
+int tt_windows_configure_tlb(
+    tt_device_t* dev, uint32_t tlb_id, const tt_noc_addr_config_t* config, enum tt_windows_tlb_direction direction);
 
 #ifdef __cplusplus
 }

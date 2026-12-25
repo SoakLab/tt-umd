@@ -402,7 +402,14 @@ void PCIDevice::configure_tlb(const uint32_t tlb_index, const tlb_data &tlb_conf
     noc_config.ordering = static_cast<uint8_t>(tlb_config.ordering);
     noc_config.static_vc = static_cast<uint8_t>(tlb_config.static_vc);
 
-    int ret = tt_windows_configure_tlb(tt_device_handle, tlb_index, &noc_config);
+    // The driver chooses the static channel from the window's direction, which is known whenever UMD asks for
+    // one. See ArchitectureTlbs::get_static_vc().
+    auto direction = TT_WINDOWS_TLB_BOTH;
+    if (tlb_config.static_vc) {
+        direction = tlb_config.static_vc_buddy ? TT_WINDOWS_TLB_READ : TT_WINDOWS_TLB_WRITE;
+    }
+
+    int ret = tt_windows_configure_tlb(tt_device_handle, tlb_index, &noc_config, direction);
     if (ret != 0) {
         UMD_THROW(
             error::RuntimeError,
