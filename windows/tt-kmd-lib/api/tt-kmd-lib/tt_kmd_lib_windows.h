@@ -112,6 +112,22 @@ int tt_windows_query_sysmem(tt_device_t* dev, tt_sysmem_info_t* out_info);
  */
 int tt_windows_map_sysmem(tt_device_t* dev, uint64_t offset, uint64_t length, void** out_va);
 
+/**
+ * @brief Tell the driver how much of the card this program uses.
+ *
+ * For Task Manager and other monitors: programs hand out the card's memory and
+ * start its cores without the driver, so only they can know. Repeat it about
+ * once a second; the driver forgets the load after three seconds, and
+ * everything when the device handle closes.
+ *
+ * @param dev Device handle
+ * @param memory_used Bytes of the card's DRAM that are allocated
+ * @param busy_per_mille Share of the time in which cores were at work, 0..1000
+ * @return 0 on success, negative error code on failure, which includes a
+ *         driver before 100.4.7.0
+ */
+int tt_windows_report_use(tt_device_t* dev, uint64_t memory_used, uint32_t busy_per_mille);
+
 /** What a TLB window is used for. */
 enum tt_windows_tlb_direction {
     TT_WINDOWS_TLB_BOTH,  /**< Reads and writes, or not known. */

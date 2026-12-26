@@ -18,7 +18,8 @@
  * numbers (as this header always said), RESET_DEVICE uses the firmware's
  * own reset on p150 boards, and a TLB window can be declared for reads or
  * for writes (Direction, a reserved byte before). No structure changed
- * its size.
+ * its size. SET_POWER_STATE is new in 100.4.3.0, TELEMETRY and handles that
+ * only watch in 100.4.5.0, SET_USE and GET_USE in 100.4.7.0.
  */
 
 #pragma once
@@ -79,6 +80,25 @@ DEFINE_GUID(GUID_DEVINTERFACE_TTWIND,
     CTL_CODE(TTWIND_DEVICE_TYPE, 0x80D, METHOD_BUFFERED, FILE_ANY_ACCESS)
 #define IOCTL_TTWIND_LINK_STATUS \
     CTL_CODE(TTWIND_DEVICE_TYPE, 0x80E, METHOD_BUFFERED, FILE_ANY_ACCESS)
+#define IOCTL_TTWIND_SET_POWER_STATE \
+    CTL_CODE(TTWIND_DEVICE_TYPE, 0x80F, METHOD_BUFFERED, FILE_ANY_ACCESS)
+
+#define IOCTL_TTWIND_TELEMETRY \
+    CTL_CODE(TTWIND_DEVICE_TYPE, 0x810, METHOD_BUFFERED, FILE_ANY_ACCESS)
+
+#define IOCTL_TTWIND_SET_USE \
+    CTL_CODE(TTWIND_DEVICE_TYPE, 0x811, METHOD_BUFFERED, FILE_ANY_ACCESS)
+#define IOCTL_TTWIND_GET_USE \
+    CTL_CODE(TTWIND_DEVICE_TYPE, 0x812, METHOD_BUFFERED, FILE_ANY_ACCESS)
+
+/*
+ * A handle that only watches. Add this to the symbolic link of the device
+ * and open that. Such a handle does not wake a card at rest and does not
+ * keep it awake, so a monitor can stay open all day. It can send
+ * GET_DEVICE_INFO, LINK_STATUS, TELEMETRY and GET_USE; everything else fails with
+ * STATUS_ACCESS_DENIED.
+ */
+#define TTWIND_MONITOR_SUFFIX L"\\monitor"
 
 /* A PCI device decodes at most six 32-bit BARs. */
 #define TTWIND_MAX_BARS 6u
@@ -457,6 +477,37 @@ typedef struct _TTWIND_SMC_MSG_INOUT {
 } TTWIND_SMC_MSG_INOUT;
 
 /*
+ * Input of IOCTL_TTWIND_SET_POWER_STATE. No output buffer.
+ *
+ * Which parts of the card this handle needs. The card gets what all open
+ * handles together ask for, as with tt-kmd. A new handle asks for
+ * TTWIND_POWER_DEFAULT, so a program that never sends this ioctl finds
+ * everything on. When nobody asks for anything any more, because the last
+ * handle has closed or by this ioctl, the driver waits five seconds and
+ * then puts the card to rest: lowest clock, compute cores and GDDR
+ * interface off. The next handle wakes it before its open returns.
+ *
+ * A handle that has given up a part must not touch it: an access to a
+ * tile without a clock can freeze the PC. Reading the firmware's telemetry
+ * is safe in any state.
+ *
+ * When the firmware does not take the message that wakes the card, this
+ * call fails, and everything that could reach the card fails with
+ * STATUS_DEVICE_NOT_READY until a later try succeeds.
+ */
+#define TTWIND_POWER_MAX_AI_CLK       (1u << 0) /* the highest AI clock  */
+#define TTWIND_POWER_MRISC_PHY_WAKEUP (1u << 1) /* the GDDR interface    */
+#define TTWIND_POWER_TENSIX_ENABLE    (1u << 2) /* the compute cores     */
+#define TTWIND_POWER_L2CPU_ENABLE     (1u << 3) /* the big RISC-V cores  */
+#define TTWIND_POWER_ALL              0x7FFFu   /* and what may follow   */
+#define TTWIND_POWER_DEFAULT (TTWIND_POWER_ALL & ~TTWIND_POWER_MAX_AI_CLK)
+
+typedef struct _TTWIND_SET_POWER_STATE_IN {
+    unsigned int PowerFlags;     /* TTWIND_POWER_*, at most POWER_ALL */
+    unsigned int Reserved;       /* must be 0 */
+} TTWIND_SET_POWER_STATE_IN;
+
+/*
  * Input of IOCTL_TTWIND_RESET_DEVICE. No output buffer.
  *
  * Split reset model (v2, hardened after the 2026-08-30 hard-freeze;
@@ -486,6 +537,8 @@ typedef struct _TTWIND_SMC_MSG_INOUT {
  *    firmware message worked. It needs a firmware that answers. If it
  *    does not, the call fails with STATUS_DEVICE_HARDWARE_ERROR and has
  *    changed nothing: switch the PC off and on again.
+ *  - p300: not at all, STATUS_NOT_SUPPORTED. That message would restart
+ *    both chips of the board, and the other one has its own driver.
  *
  * It is refused with STATUS_DEVICE_BUSY while ANY user mapping of
  * device memory exists on any handle (no user-PTE revocation on
@@ -497,7 +550,7 @@ typedef struct _TTWIND_SMC_MSG_INOUT {
  *
  * RESTRICTED state: until POST_RESET succeeds, only the ioctls that do
  * not need the hardware are accepted: GET_DEVICE_INFO, LINK_STATUS,
- * UNMAP_BAR, RESET_DEVICE, POST_RESET, and QUERY_SYSMEM, ARC_STATUS and
+ * UNMAP_BAR, RESET_DEVICE, POST_RESET, SET_USE, GET_USE, and QUERY_SYSMEM, ARC_STATUS and
  * SYSMEM_STATUS (which then report without touching the card). Every
  * other ioctl fails with STATUS_REINITIALIZATION_NEEDED before touching
  * hardware. Stale handles (opened before the reset) fail everything with
@@ -649,6 +702,53 @@ typedef struct _TTWIND_LINK_STATUS_OUT {
     unsigned short CapabilityOffset;   /* where the capability starts    */
 } TTWIND_LINK_STATUS_OUT;
 
+/*
+ * Output of IOCTL_TTWIND_TELEMETRY. No input buffer.
+ *
+ * What the firmware says about the card (clock, power, temperatures), read
+ * from its telemetry table without a message to it. Values[] is indexed by
+ * the firmware's own tag numbers (tt-umd's TelemetryTag); bit n of Valid is
+ * set when the firmware reports tag n. ProcessIds[] are the programs that
+ * have the card open, each once, without handles that only watch.
+ */
+#define TTWIND_TELEMETRY_TAGS      64u
+#define TTWIND_TELEMETRY_PROCESSES 16u
+
+#define TTWIND_TELEMETRY_AT_REST   0x1u /* Flags: the card is at rest */
+
+typedef struct _TTWIND_TELEMETRY_OUT {
+    unsigned __int64 Valid;
+    unsigned int     Flags;        /* TTWIND_TELEMETRY_AT_REST          */
+    unsigned int     ProcessCount; /* entries of ProcessIds[] in use    */
+    unsigned int     ProcessIds[TTWIND_TELEMETRY_PROCESSES];
+    unsigned int     Values[TTWIND_TELEMETRY_TAGS];
+} TTWIND_TELEMETRY_OUT;
+
+/*
+ * Input of IOCTL_TTWIND_SET_USE and output of IOCTL_TTWIND_GET_USE.
+ *
+ * How much of the card is in use, for people who watch it. Neither the
+ * firmware nor the driver can know this: programs hand out the card's
+ * memory themselves and start the cores through their windows. So a program
+ * tells it about itself with SET_USE, about once a second, and GET_USE
+ * adds up what the open handles have told. What a handle told ends with
+ * it, and its Busy counts for TTWIND_USE_FRESH_MS only.
+ *
+ * The driver bases no decision on these numbers. Neither ioctl touches
+ * the card.
+ *
+ * @MemoryUsed: bytes of the card's memory (GDDR).
+ * @BusyPerMille: share of the time in which cores were at work, 0..1000.
+ * @Reserved: must be 0.
+ */
+#define TTWIND_USE_FRESH_MS 3000u
+
+typedef struct _TTWIND_USE {
+    unsigned __int64 MemoryUsed;
+    unsigned int     BusyPerMille;
+    unsigned int     Reserved;
+} TTWIND_USE;
+
 #ifdef __cplusplus
 static_assert(sizeof(TTWIND_DEVICE_INFO_OUT) == 120,
               "TTWIND_DEVICE_INFO_OUT wire size changed");
@@ -672,6 +772,8 @@ static_assert(sizeof(TTWIND_RESET_DEVICE_IN) == 8, "wire size");
 static_assert(sizeof(TTWIND_POST_RESET_IN) == 8, "wire size");
 static_assert(sizeof(TTWIND_ARC_STATUS_OUT) == 40, "wire size");
 static_assert(sizeof(TTWIND_LINK_STATUS_OUT) == 16, "wire size");
+static_assert(sizeof(TTWIND_TELEMETRY_OUT) == 336, "wire size");
+static_assert(sizeof(TTWIND_USE) == 16, "wire size");
 #else
 C_ASSERT(sizeof(TTWIND_DEVICE_INFO_OUT) == 120);
 C_ASSERT(sizeof(TTWIND_MAP_BAR_IN) == 24);
@@ -694,4 +796,6 @@ C_ASSERT(sizeof(TTWIND_RESET_DEVICE_IN) == 8);
 C_ASSERT(sizeof(TTWIND_POST_RESET_IN) == 8);
 C_ASSERT(sizeof(TTWIND_ARC_STATUS_OUT) == 40);
 C_ASSERT(sizeof(TTWIND_LINK_STATUS_OUT) == 16);
+C_ASSERT(sizeof(TTWIND_TELEMETRY_OUT) == 336);
+C_ASSERT(sizeof(TTWIND_USE) == 16);
 #endif
