@@ -1,3 +1,13 @@
+> [!IMPORTANT]
+> **This branch is the Windows port of tt-umd 0.9.17, for the [tt-wind](https://github.com/luxlith/tt-wind) driver**
+> (Windows 11, Blackhole p100 and p150). A community project, not made or supported by Tenstorrent.
+>
+> - **Start here: [windows/README.md](windows/README.md)** (versions, build, Python module, what was tested, what does not
+>   work) · [한국어 안내](windows/README.ko.md)
+> - It talks to tt-wind in place of Linux's tt-kmd. The `tt-umd` on PyPI is for Linux only.
+>
+> Below is upstream's text for Linux, unchanged.
+
 <div align="center">
 <h1> TT-UMD </h1>
 

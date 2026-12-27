@@ -18,7 +18,7 @@ set(CMAKE_PROJECT_umd_INCLUDE "${CMAKE_CURRENT_LIST_DIR}/umd_windows.cmake" CACH
 set(CMAKE_BUILD_TYPE Release CACHE STRING "")
 set(TT_UMD_BUILD_STATIC ON CACHE BOOL "")
 # Not supported on Windows: the simulation transport is Unix domain sockets / fork, the tools and
-# examples use POSIX APIs directly, and the Python bindings are not ported.
+# examples use POSIX APIs directly. The Python module is built by windows/build-python.cmd.
 set(TT_UMD_BUILD_SIMULATION OFF CACHE BOOL "")
 set(TT_UMD_BUILD_PYTHON OFF CACHE BOOL "")
 set(TT_UMD_BUILD_TOOLS OFF CACHE BOOL "")
