@@ -27,7 +27,7 @@ which takes the place of Linux's tt-kmd. A community project, not made or suppor
 
 ## Python module
 
-The wheel is for Python 3.13, 64 bit. Get it from the [releases](../../../releases), or build it with Visual Studio 2022
+The wheel is for Python 3.13, 64 bit, and does not load in another version (`py -0p` lists the ones on the PC). Get it from the [releases](../../../releases), or build it with Visual Studio 2022
 Build Tools:
 
 ```bat

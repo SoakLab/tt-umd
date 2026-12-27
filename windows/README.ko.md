@@ -27,7 +27,7 @@ tt-wind가 리눅스의 tt-kmd 자리를 맡습니다. 개인이 만드는 프�
 
 ## 파이썬 모듈
 
-파이썬 3.13(64비트)용입니다. [릴리스](../../../releases)에서 받거나 Visual Studio 2022 Build Tools로 직접 만듭니다.
+파이썬 3.13(64비트)용이고 다른 버전에서는 불러올 수 없습니다(PC에 있는 버전은 `py -0p`로 봅니다). [릴리스](../../../releases)에서 받거나 Visual Studio 2022 Build Tools로 직접 만듭니다.
 
 ```bat
 git clone -b p100-p150 https://github.com/luxlith/tt-umd.git
