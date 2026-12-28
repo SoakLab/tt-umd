@@ -9,7 +9,7 @@ ignored when the requirement has none), and it still tells the port apart from u
 import base64, hashlib, pathlib, re, sys, tomllib, zipfile
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-SOURCE = "https://github.com/luxlith/tt-umd"
+SOURCE = "https://github.com/SoakLab/tt-umd"
 
 
 def write_wheel(out, name, version, pyproject, requires, files, entry_points=""):

@@ -2,11 +2,11 @@
 
 tt-umd is the library between a program and the driver of a Tenstorrent card. tt-metal, TT-NN and tt-exalens are built on it.
 
-This branch is the port of **tt-umd 0.9.17 to Windows 11, for the [tt-wind](https://github.com/luxlith/tt-wind) driver**,
+This branch is the port of **tt-umd 0.9.17 to Windows 11, for the [tt-wind](https://github.com/SoakLab/tt-wind) driver**,
 which takes the place of Linux's tt-kmd. A community project, not made or supported by Tenstorrent. [한국어](README.ko.md)
 
-**Packages:** the Python module is in the [releases](https://github.com/luxlith/tt-umd/releases), so it does not have to be
-built. The port of [tt-exalens](https://github.com/luxlith/tt-exalens), which needs it, has its own.
+**Packages:** the Python module is in the [releases](https://github.com/SoakLab/tt-umd/releases), so it does not have to be
+built. The port of [tt-exalens](https://github.com/SoakLab/tt-exalens), which needs it, has its own.
 
 - [Versions that belong together](#versions-that-belong-together)
 - [What this fork changed](#what-this-fork-changed)
@@ -21,10 +21,10 @@ built. The port of [tt-exalens](https://github.com/luxlith/tt-exalens), which ne
 
 | Part | Version |
 |---|---|
-| Driver | [tt-wind](https://github.com/luxlith/tt-wind) 100.4.8.0 |
+| Driver | [tt-wind](https://github.com/SoakLab/tt-wind) 100.4.8.0 |
 | **tt-umd, this branch** | **0.9.17**, as a wheel 0.9.17+windows1 |
-| [tt-exalens](https://github.com/luxlith/tt-exalens) | 0.4.4+windows1. It asks for exactly tt-umd 0.9.17 |
-| [tt-metal](https://github.com/luxlith/tt-metal/tree/p150-windows/windows) | has its own copy of tt-umd built in (0.9.13, the version that upstream's tt-metal names) and does not use this one |
+| [tt-exalens](https://github.com/SoakLab/tt-exalens) | 0.4.4+windows1. It asks for exactly tt-umd 0.9.17 |
+| [tt-metal](https://github.com/SoakLab/tt-metal/tree/p150-windows/windows) | has its own copy of tt-umd built in (0.9.13, the version that upstream's tt-metal names) and does not use this one |
 
 `+windows1` marks the port. A requirement such as `tt-umd==0.9.17` accepts it
 ([PEP 440](https://peps.python.org/pep-0440/#version-matching)).
@@ -89,7 +89,7 @@ The wheel is for Python 3.13, 64 bit, and does not load in another version (`py 
 Build Tools:
 
 ```bat
-git clone -b p100-p150 https://github.com/luxlith/tt-umd.git
+git clone -b p100-p150 https://github.com/SoakLab/tt-umd.git
 cd tt-umd
 windows\build-python.cmd "C:\Program Files\Python313\python.exe"
 "C:\Program Files\Python313\python.exe" windows\make_wheel.py wheels
@@ -158,6 +158,11 @@ Not tested: Wormhole, p300, and more than one card.
 JTAG library loading is untested, IOMMU/DMA buffers, dma-buf export, simulation, UBB warm reset, and the
 multi-process warm-reset notification sockets. SIGBUS-style recovery from failed device accesses is not
 implemented (accesses are not guarded).
+
+## Questions and problems
+
+Please [open an issue](https://github.com/SoakLab/tt-umd/issues) in this repository, in English or Korean. Tenstorrent does not support this port. It helps to give
+the command, the whole error text and the versions of Windows, of the driver and of the packages.
 
 ## Where it comes from, and licences
 

@@ -2,12 +2,12 @@
 
 tt-umd는 프로그램과 Tenstorrent 카드의 드라이버 사이에 있는 라이브러리입니다. tt-metal, TT-NN, tt-exalens가 이 위에서 돕니다.
 
-이 가지는 **tt-umd 0.9.17을 윈도우 11로 옮긴 것이고, [tt-wind](https://github.com/luxlith/tt-wind) 드라이버와 함께 씁니다.**
+이 가지는 **tt-umd 0.9.17을 윈도우 11로 옮긴 것이고, [tt-wind](https://github.com/SoakLab/tt-wind) 드라이버와 함께 씁니다.**
 tt-wind가 리눅스의 tt-kmd 자리를 맡습니다. 개인이 만드는 프로젝트이며 Tenstorrent가 만들거나 지원하지 않습니다.
 [English](README.md)
 
-**설치 꾸러미:** 파이썬 모듈은 [배포 페이지](https://github.com/luxlith/tt-umd/releases)에 있어서 빌드하지 않아도 됩니다. 이 모듈을 쓰는
-[tt-exalens](https://github.com/luxlith/tt-exalens)의 윈도우용 포트는 따로 있습니다.
+**설치 꾸러미:** 파이썬 모듈은 [배포 페이지](https://github.com/SoakLab/tt-umd/releases)에 있어서 빌드하지 않아도 됩니다. 이 모듈을 쓰는
+[tt-exalens](https://github.com/SoakLab/tt-exalens)의 윈도우용 포트는 따로 있습니다.
 
 - [서로 맞는 버전](#서로-맞는-버전)
 - [이 포크에서 바꾼 것](#이-포크에서-바꾼-것)
@@ -21,10 +21,10 @@ tt-wind가 리눅스의 tt-kmd 자리를 맡습니다. 개인이 만드는 프�
 
 | 부품 | 버전 |
 |---|---|
-| 드라이버 | [tt-wind](https://github.com/luxlith/tt-wind) 100.4.8.0 |
+| 드라이버 | [tt-wind](https://github.com/SoakLab/tt-wind) 100.4.8.0 |
 | **tt-umd (이 가지)** | **0.9.17**, 설치 꾸러미(wheel)로는 0.9.17+windows1 |
-| [tt-exalens](https://github.com/luxlith/tt-exalens) | 0.4.4+windows1. 정확히 tt-umd 0.9.17을 요구합니다 |
-| [tt-metal](https://github.com/luxlith/tt-metal/tree/p150-windows/windows) | 자기 안에 따로 든 tt-umd(원본 tt-metal이 정한 0.9.13)를 쓰고, 이것은 쓰지 않습니다 |
+| [tt-exalens](https://github.com/SoakLab/tt-exalens) | 0.4.4+windows1. 정확히 tt-umd 0.9.17을 요구합니다 |
+| [tt-metal](https://github.com/SoakLab/tt-metal/tree/p150-windows/windows) | 자기 안에 따로 든 tt-umd(원본 tt-metal이 정한 0.9.13)를 쓰고, 이것은 쓰지 않습니다 |
 
 `+windows1`은 윈도우로 옮긴 판이라는 표시입니다. `tt-umd==0.9.17`이라는 조건은 이 판도 받아들입니다
 ([PEP 440](https://peps.python.org/pep-0440/#version-matching)).
@@ -86,7 +86,7 @@ tt-wind가 리눅스의 tt-kmd 자리를 맡습니다. 개인이 만드는 프�
 파이썬 3.13(64비트)용이고 다른 버전에서는 불러올 수 없습니다(PC에 있는 버전은 `py -0p`로 봅니다). [릴리스](../../../releases)에서 받거나 Visual Studio 2022 Build Tools로 직접 만듭니다.
 
 ```bat
-git clone -b p100-p150 https://github.com/luxlith/tt-umd.git
+git clone -b p100-p150 https://github.com/SoakLab/tt-umd.git
 cd tt-umd
 windows\build-python.cmd "C:\Program Files\Python313\python.exe"
 "C:\Program Files\Python313\python.exe" windows\make_wheel.py wheels
@@ -136,6 +136,11 @@ PC 한 대, p150a 한 장(펌웨어 19.18, 코어 120개, tt-wind 100.4.8.0)에�
 - 여러 프로그램에게 "카드를 다시 시작한다"고 알리는 통로, UBB 서버의 재시작
 - JTAG 라이브러리 불러오기는 시험하지 않았습니다.
 - 카드 읽기나 쓰기가 실패했을 때 프로그램이 스스로 되살아나는 기능(리눅스의 SIGBUS 처리)은 없습니다.
+
+## 묻거나 알리기
+
+이 저장소의 [이슈](https://github.com/SoakLab/tt-umd/issues)에 한국어나 영어로 남겨 주세요. Tenstorrent는 이 윈도우판을 지원하지 않습니다. 실행한 명령, 오류 글 전체,
+윈도우와 드라이버와 꾸러미의 버전을 함께 적어 주시면 도움이 됩니다.
 
 ## 출처와 라이선스
 

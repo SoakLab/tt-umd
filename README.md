@@ -1,5 +1,5 @@
 > [!IMPORTANT]
-> **This branch is the Windows port of tt-umd 0.9.17, for the [tt-wind](https://github.com/luxlith/tt-wind) driver**
+> **This branch is the Windows port of tt-umd 0.9.17, for the [tt-wind](https://github.com/SoakLab/tt-wind) driver**
 > (Windows 11, Blackhole p100 and p150). A community project, not made or supported by Tenstorrent.
 >
 > - **Start here: [windows/README.md](windows/README.md)** (versions, build, Python module, what was tested, what does not
@@ -7,6 +7,7 @@
 > - [What this fork changed](windows/README.md#what-this-fork-changed): errors that say what is wrong with the card, separate
 >   channels for reads and writes, load and memory in Task Manager, the Python module.
 > - It talks to tt-wind in place of Linux's tt-kmd. The `tt-umd` on PyPI is for Linux only.
+> - Questions and problems with the Windows port: [open an issue here](https://github.com/SoakLab/tt-umd/issues), not at Tenstorrent.
 >
 > Below is upstream's text for Linux, unchanged.
 
