@@ -7,6 +7,7 @@
 > - [What this fork changed](windows/README.md#what-this-fork-changed): errors that say what is wrong with the card, separate
 >   channels for reads and writes, load and memory in Task Manager, the Python module.
 > - It talks to tt-wind in place of Linux's tt-kmd. The `tt-umd` on PyPI is for Linux only.
+> - Not sure which of the Windows ports you need? [Which parts you need](https://github.com/SoakLab/tt-wind/blob/p100-p150/docs/which.md) · [무엇이 필요한가요](https://github.com/SoakLab/tt-wind/blob/p100-p150/docs/which.ko.md)
 > - Questions and problems with the Windows port: [open an issue here](https://github.com/SoakLab/tt-umd/issues), not at Tenstorrent.
 >
 > Below is upstream's text for Linux, unchanged.

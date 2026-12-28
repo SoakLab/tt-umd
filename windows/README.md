@@ -19,6 +19,8 @@ built. The port of [tt-exalens](https://github.com/SoakLab/tt-exalens), which ne
 
 ## Versions that belong together
 
+[Which parts you need](https://github.com/SoakLab/tt-wind/blob/p100-p150/docs/which.md) shows how all the Windows ports fit together.
+
 | Part | Version |
 |---|---|
 | Driver | [tt-wind](https://github.com/SoakLab/tt-wind) 100.4.8.0 |

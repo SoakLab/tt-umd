@@ -19,6 +19,8 @@ tt-wind가 리눅스의 tt-kmd 자리를 맡습니다. 개인이 만드는 프�
 
 ## 서로 맞는 버전
 
+윈도우용 포트들이 서로 어떻게 이어지는지는 [무엇이 필요한가요](https://github.com/SoakLab/tt-wind/blob/p100-p150/docs/which.ko.md)에 있습니다.
+
 | 부품 | 버전 |
 |---|---|
 | 드라이버 | [tt-wind](https://github.com/SoakLab/tt-wind) 100.4.8.0 |
