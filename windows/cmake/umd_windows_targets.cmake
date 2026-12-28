@@ -326,11 +326,13 @@ if(TT_UMD_BUILD_TESTS)
     # tt-umd-utils' tests link the library directly rather than through test_common.
     tt_win_remove_link_items(tt_umd_utils_tests pthread)
 
-    # Tests built on fork()/waitpid(), POSIX signals, /dev/shm, /proc, perf_event or Unix domain
+    # Tests built on fork()/waitpid(), POSIX signals, eventfd, /dev/shm, /proc, perf_event or Unix domain
     # sockets, or on the Linux-only sources removed from tt-umd-base above.
-    tt_win_remove_sources(api_tests test_sysmem_manager.cpp test_warm_reset.cpp test_frame_pointer.cpp)
+    # The driver for Windows has no write that the kernel does when a program ends (NOC cleanup).
+    tt_win_remove_sources(api_tests test_sysmem_manager.cpp test_warm_reset.cpp test_frame_pointer.cpp test_noc_cleanup_write.cpp)
     tt_win_remove_sources(
         baremetal_tests
+        test_kmd_lib_events.cpp
         test_long_jump.cpp
         test_notification_mechanism.cpp
         test_simulation_server_socket.cpp
@@ -339,6 +341,7 @@ if(TT_UMD_BUILD_TESTS)
         test_pci_device_ctor_failure.cpp
     )
     tt_win_remove_sources(destructive_tests test_safe_io_warm_reset.cpp)
+    tt_win_remove_sources(unit_tests_blackhole test_kmd_lib_events_bh.cpp)
     tt_win_remove_sources(tt_umd_utils_tests test_robust_mutex.cpp)
     tt_win_remove_sources(unified_tests "${_umd_root}/tt-umd-workload/tests/unified/multiprocess.cpp")
     if(TARGET umd_microbenchmark)
