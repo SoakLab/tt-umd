@@ -4,6 +4,8 @@
 >
 > - **Start here: [windows/README.md](windows/README.md)** (versions, build, Python module, what was tested, what does not
 >   work) · [한국어 안내](windows/README.ko.md)
+> - [What this fork changed](windows/README.md#what-this-fork-changed): errors that say what is wrong with the card, separate
+>   channels for reads and writes, load and memory in Task Manager, the Python module.
 > - It talks to tt-wind in place of Linux's tt-kmd. The `tt-umd` on PyPI is for Linux only.
 >
 > Below is upstream's text for Linux, unchanged.

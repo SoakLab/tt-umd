@@ -5,7 +5,11 @@ tt-umd is the library between a program and the driver of a Tenstorrent card. tt
 This branch is the port of **tt-umd 0.9.17 to Windows 11, for the [tt-wind](https://github.com/luxlith/tt-wind) driver**,
 which takes the place of Linux's tt-kmd. A community project, not made or supported by Tenstorrent. [한국어](README.ko.md)
 
+**Not published yet:** the package (wheel) of the Python module, and the port of tt-exalens. They follow soon; until then the
+links to them lead nowhere, and the Python module has to be built.
+
 - [Versions that belong together](#versions-that-belong-together)
+- [What this fork changed](#what-this-fork-changed)
 - [Python module](#python-module)
 - [Build the C++ library](#build-the-c-library)
 - [How it is wired](#how-it-is-wired)
@@ -24,6 +28,60 @@ which takes the place of Linux's tt-kmd. A community project, not made or suppor
 
 `+windows1` marks the port. A requirement such as `tt-umd==0.9.17` accepts it
 ([PEP 440](https://peps.python.org/pep-0440/#version-matching)).
+
+## What this fork changed
+
+| | From | What it added |
+|---|---|---|
+| 1 | [Tenstorrent](https://github.com/tenstorrent/tt-umd), 20 November 2026 (0.9.17) | tt-umd for Linux |
+| 2 | [InputNamePlz](https://github.com/InputNamePlz/tt-umd), 16 commits up to 3 December 2026 | most of the port to Windows |
+| 3 | **This fork**, since 26 December 2026 | what follows |
+
+To see the difference yourself: `git diff 4199949e p100-p150`.
+
+| Commit | What it does |
+|---|---|
+| `5538a2a7` | [Errors that say what is wrong with the card](#errors-that-say-what-is-wrong) |
+| `217b8a02` | [Reads and writes on separate channels](#reads-and-writes-on-separate-channels), as on Linux |
+| `49ed69f2` | [Load and memory of the card](#load-and-memory-of-the-card) for Task Manager |
+| `27421e01`, `a9fb3a77` | The Python module on Windows, its package with all licences, and this guide |
+
+The branch `p100-p150-v2` has the first three on tt-umd 0.9.13, for the tt-metal of this port.
+
+### Errors that say what is wrong
+
+These states were all "input/output error" before. A program could not tell a card that is gone from one that is still starting.
+Now each state has the error number that tt-kmd uses on Linux, so programs written for Linux do the right thing:
+
+| State | Error |
+|---|---|
+| The card is off the bus, was reset, or lost its power while the PC slept | `ENODEV`: open it again |
+| The card hangs or is being reset | `ENODEV`: finish the reset, then open it again |
+| Its firmware is still starting, up to a minute after power-on | `EAGAIN`: try again |
+| The firmware did not answer in time | `ETIMEDOUT` |
+
+### Reads and writes on separate channels
+
+A program reaches the card through windows: pieces of the PC's address space, each of which leads to a place on the chip. With a
+*static channel* all accesses of a window take the same way through the network of the chip and stay in order. If reads and
+writes share one static channel, the PC can crash (tt-umd issue 2735). On Linux tt-umd gives them separate ones.
+
+The Windows port told the driver only that a static channel is wanted, not which, so both had the same. Now
+`tt_windows_configure_tlb()` also passes what the window is for: reads, writes, or both. The driver chooses the channel from
+that. If the driver is too old to know directions, the static channel is switched off, and the card chooses a channel for
+each access.
+
+### Load and memory of the card
+
+Programs give out the memory of the card and start its cores without the driver, so only they know how much is in use.
+`tt_windows_report_use()` sends both to tt-wind: the allocated bytes, and the share of time in which cores were at work, in
+thousandths. Task Manager and `ttwind-info` show them. It is to be called about once a second. The driver forgets the load
+after three seconds, and everything when the program closes the card, so a program that crashed leaves nothing behind. With
+a driver before 100.4.7.0 it returns an error and does nothing.
+
+These methods are free to use, change and improve, for other drivers and systems too: the direction of a window can as well be
+found from its first access, or be fixed for a whole group of windows, and the load can be sent for each core, each link or
+each program.
 
 ## Python module
 
