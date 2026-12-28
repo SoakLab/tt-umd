@@ -6,8 +6,8 @@ tt-umd는 프로그램과 Tenstorrent 카드의 드라이버 사이에 있는 �
 tt-wind가 리눅스의 tt-kmd 자리를 맡습니다. 개인이 만드는 프로젝트이며 Tenstorrent가 만들거나 지원하지 않습니다.
 [English](README.md)
 
-**아직 공개하지 않은 것:** 파이썬 모듈의 설치 꾸러미(wheel)와 tt-exalens의 윈도우용 포트. 곧 이어서 올립니다. 그때까지 이것들을
-가리키는 링크는 열리지 않고, 파이썬 모듈은 직접 빌드해야 합니다.
+**설치 꾸러미:** 파이썬 모듈은 [배포 페이지](https://github.com/luxlith/tt-umd/releases)에 있어서 빌드하지 않아도 됩니다. 이 모듈을 쓰는
+[tt-exalens](https://github.com/luxlith/tt-exalens)의 윈도우용 포트는 따로 있습니다.
 
 - [서로 맞는 버전](#서로-맞는-버전)
 - [이 포크에서 바꾼 것](#이-포크에서-바꾼-것)

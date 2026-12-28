@@ -5,8 +5,8 @@ tt-umd is the library between a program and the driver of a Tenstorrent card. tt
 This branch is the port of **tt-umd 0.9.17 to Windows 11, for the [tt-wind](https://github.com/luxlith/tt-wind) driver**,
 which takes the place of Linux's tt-kmd. A community project, not made or supported by Tenstorrent. [한국어](README.ko.md)
 
-**Not published yet:** the package (wheel) of the Python module, and the port of tt-exalens. They follow soon; until then the
-links to them lead nowhere, and the Python module has to be built.
+**Packages:** the Python module is in the [releases](https://github.com/luxlith/tt-umd/releases), so it does not have to be
+built. The port of [tt-exalens](https://github.com/luxlith/tt-exalens), which needs it, has its own.
 
 - [Versions that belong together](#versions-that-belong-together)
 - [What this fork changed](#what-this-fork-changed)
