@@ -1103,9 +1103,87 @@ int tt_tlb_export_dmabuf(tt_device_t* dev, tt_tlb_t* tlb, uint64_t offset, uint6
     return -ENOSYS;
 }
 
-int tt_device_set_power_state(tt_device_t* dev, uint16_t power_flags) {
+int tt_device_set_power_state(tt_device_t* dev, uint16_t power_flags, uint8_t flags_count) {
     (void)dev;
     (void)power_flags;
+    (void)flags_count;
+    return -ENOSYS;
+}
+
+int tt_device_map_peer_bar(
+    tt_device_t* dev, tt_device_t* peer, uint32_t bar, uint32_t offset, uint32_t length, uint64_t* out_dma_addr) {
+    (void)dev;
+    (void)peer;
+    (void)bar;
+    (void)offset;
+    (void)length;
+    if (out_dma_addr) {
+        *out_dma_addr = 0;
+    }
+    return -ENOSYS;
+}
+
+int tt_device_set_noc_cleanup(tt_device_t* dev, uint8_t x, uint8_t y, uint8_t noc, uint64_t addr, uint32_t data) {
+    (void)dev;
+    (void)x;
+    (void)y;
+    (void)noc;
+    (void)addr;
+    (void)data;
+    return -ENOSYS;
+}
+
+int tt_device_clear_noc_cleanup(tt_device_t* dev) {
+    (void)dev;
+    return -ENOSYS;
+}
+
+/* --- device events ------------------------------------------------------ */
+
+int tt_device_read_events(
+    tt_device_t* dev,
+    tt_event_t* events,
+    uint32_t capacity,
+    uint32_t flags,
+    int timeout_ms,
+    int wake_fd,
+    uint32_t* out_count,
+    uint32_t* out_lost,
+    int* out_fw_attached) {
+    (void)dev;
+    (void)events;
+    (void)capacity;
+    (void)flags;
+    (void)timeout_ms;
+    (void)wake_fd;
+    if (out_count) {
+        *out_count = 0;
+    }
+    if (out_lost) {
+        *out_lost = 0;
+    }
+    if (out_fw_attached) {
+        *out_fw_attached = 0;
+    }
+    return -ENOSYS;
+}
+
+int tt_device_wait_events(
+    tt_device_t* const* devices,
+    uint32_t count,
+    int timeout_ms,
+    int wake_fd,
+    uint8_t* out_ready,
+    uint32_t* out_ready_count) {
+    (void)devices;
+    (void)timeout_ms;
+    (void)wake_fd;
+    if (out_ready) {
+        memset(out_ready, 0, count);
+    }
+    if (out_ready_count) {
+        *out_ready_count = 0;
+    }
     return -ENOSYS;
 }
 

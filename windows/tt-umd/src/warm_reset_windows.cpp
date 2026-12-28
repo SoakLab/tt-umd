@@ -67,7 +67,8 @@ bool WarmReset::warm_reset(
     std::vector<int> pci_device_ids,
     bool reset_m3,
     bool secondary_bus_reset,
-    std::chrono::milliseconds /*m3_delay*/) {
+    std::chrono::milliseconds /*m3_delay*/,
+    NocId /*noc_id*/) {
     if (pci_device_ids.empty()) {
         pci_device_ids = PCIDevice::enumerate_devices();
     }
@@ -78,16 +79,18 @@ bool WarmReset::warm_reset_chip_id(
     const std::vector<int>& chip_ids,
     bool reset_m3,
     bool secondary_bus_reset,
-    std::chrono::milliseconds m3_delay) {
+    std::chrono::milliseconds m3_delay,
+    NocId noc_id) {
     // On Windows chip ids and PCI device ordinals coincide (single-host, PCIe-attached chips only).
-    return warm_reset(chip_ids, reset_m3, secondary_bus_reset, m3_delay);
+    return warm_reset(chip_ids, reset_m3, secondary_bus_reset, m3_delay, noc_id);
 }
 
 bool WarmReset::warm_reset_pci_bdfs(
     const std::vector<std::string>& pci_bdfs,
     bool reset_m3,
     bool secondary_bus_reset,
-    std::chrono::milliseconds m3_delay) {
+    std::chrono::milliseconds m3_delay,
+    NocId noc_id) {
     std::vector<int> device_ids;
     const auto device_infos = PCIDevice::enumerate_devices_info();
     for (const std::string& bdf : pci_bdfs) {
@@ -104,7 +107,7 @@ bool WarmReset::warm_reset_pci_bdfs(
             return false;
         }
     }
-    return warm_reset(device_ids, reset_m3, secondary_bus_reset, m3_delay);
+    return warm_reset(device_ids, reset_m3, secondary_bus_reset, m3_delay, noc_id);
 }
 
 bool WarmReset::ubb_warm_reset(const std::chrono::milliseconds /*timeout_ms*/) {

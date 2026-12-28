@@ -151,12 +151,12 @@ tt_win_check_shadowed(
     "b1d74c365fab797c0f89d61632652766570f3531ffb4c72a7c1927ab31a0fa46"
 )
 
-# windows/private/shadow/simulation/simulator_paths.hpp replaces tt-umd/src/simulation/simulator_paths.hpp
-# (explicit path-to-string conversions) for tt-umd-base's and tt-umd's own sources.
+# windows/include/tt-umd/simulation/simulator_paths.hpp replaces the header of the same name in tt-umd/api
+# (explicit path-to-string conversions).
 tt_win_check_shadowed(
-    "tt-umd/src/simulation/simulator_paths.hpp"
-    "private/shadow/simulation/simulator_paths.hpp"
-    "b316bb7cc508b35b537e40b8ae677e8d95541ada60d0ca786f102fcf7ef60710"
+    "tt-umd/api/tt-umd/simulation/simulator_paths.hpp"
+    "include/tt-umd/simulation/simulator_paths.hpp"
+    "5045ed24e5aa5fe947c6d60a83b59372771aeba25f4dc6119d9f3f202d6a1ccc"
 )
 
 ####################################################################################################
@@ -230,16 +230,20 @@ tt_win_configure_umd_library(tt-umd-utils)
 
 tt_win_require_targets(tt-umd-base tt-umd)
 
-# Linux-only sources: hugepages/mmap, sysfs, /dev chardevs, hwloc, Unix domain sockets. The ones
+# Linux-only sources: hugepages/mmap, sysfs, /dev chardevs, eventfd, hwloc, Unix domain sockets. The ones
 # whose symbols are needed are replaced by Windows implementations; the simulation socket transport
 # has no Windows counterpart and is only referenced from code that is compiled with
 # TT_UMD_BUILD_SIMULATION (unsupported on Windows).
 tt_win_remove_sources(
     tt-umd-base
     src/pcie/pci_device.cpp
+    src/pcie/sysfs.cpp
+    src/pcie/tt_kmd_device_queries.cpp
     src/hugepage.cpp
     src/cpuset_lib.cpp
-    src/chip_helpers/silicon_sysmem_manager.cpp
+    src/device_events/kmd_device_event_listener.cpp
+    src/device_events/kmd_device_event_reader.cpp
+    src/system_memory/silicon_sysmem_manager.cpp
     src/warm_reset.cpp
     src/simulation/simulation_server_socket.cpp
     src/simulation/simulation_client.cpp
@@ -249,15 +253,16 @@ target_sources(
     tt-umd-base
     PRIVATE
         "${_win_root}/tt-umd/src/pcie/pci_device_windows.cpp"
-        "${_win_root}/tt-umd/src/chip_helpers/silicon_sysmem_manager_windows.cpp"
+        "${_win_root}/tt-umd/src/pcie/device_queries_windows.cpp"
+        "${_win_root}/tt-umd/src/device_events/device_events_windows.cpp"
+        "${_win_root}/tt-umd/src/system_memory/silicon_sysmem_manager_windows.cpp"
         "${_win_root}/tt-umd/src/warm_reset_windows.cpp"
         "${_win_root}/compat/posix_compat_windows.cpp"
 )
 tt_win_remove_link_items(tt-umd-base hwloc rt)
 tt_win_configure_umd_library(tt-umd-base)
 tt_win_configure_umd_library(tt-umd)
-# Shadow headers, ahead of upstream's directories (see the shadow list above): the public ones
-# ahead of tt-umd/api, which tt-umd-base owns, the private ones ahead of its src/ directory.
+# Shadow headers, ahead of tt-umd/api, which tt-umd-base owns (see the shadow list above).
 # windows/include goes only on tt-umd-base and tt-umd, never on tt-umd-utils. A parent project
 # that adds UMD with add_subdirectory(SYSTEM) makes every UMD target SYSTEM, so a directory that
 # tt-umd-base inherited from tt-umd-utils would become an /external:I path for tt-umd-base's own
@@ -270,26 +275,15 @@ foreach(_target IN ITEMS tt-umd-base tt-umd)
         BEFORE
         PUBLIC
             "$<BUILD_INTERFACE:${_win_root}/include>"
-        PRIVATE
-            "${_win_root}/private/shadow"
     )
 endforeach()
 
-# GCC attributes in two sources (noinline, tls_model) carry no meaning for the Windows build.
-# Scoped to these files so that an attribute anywhere else is still a compile error.
+# The GCC attribute tls_model in this source carries no meaning for the Windows build.
+# Scoped to the file so that an attribute anywhere else is still a compile error.
 get_target_property(_umd_source_dir tt-umd-base SOURCE_DIR)
-foreach(_source IN ITEMS src/pcie/tlb_window.cpp src/pcie/silicon_tlb_window.cpp)
-    if(NOT EXISTS "${_umd_source_dir}/${_source}")
-        tt_win_fail("upstream source '${_umd_source_dir}/${_source}' no longer exists.")
-    endif()
-endforeach()
-set_source_files_properties(
-    "${_umd_source_dir}/src/pcie/tlb_window.cpp"
-    TARGET_DIRECTORY tt-umd-base
-    PROPERTIES
-        COMPILE_OPTIONS
-            "/FI${_win_root}/private/tt_umd_windows_gnu_attributes.h"
-)
+if(NOT EXISTS "${_umd_source_dir}/src/pcie/silicon_tlb_window.cpp")
+    tt_win_fail("upstream source '${_umd_source_dir}/src/pcie/silicon_tlb_window.cpp' no longer exists.")
+endif()
 # The SIGBUS guard: see windows/private/tt_umd_windows_sigbus.h.
 set_source_files_properties(
     "${_umd_source_dir}/src/pcie/silicon_tlb_window.cpp"
@@ -342,7 +336,6 @@ if(TT_UMD_BUILD_TESTS)
         test_simulation_server_socket.cpp
         test_simulation_client.cpp
         test_simulation_server_transport.cpp
-        test_eth_ipc.cpp
         test_pci_device_ctor_failure.cpp
     )
     tt_win_remove_sources(destructive_tests test_safe_io_warm_reset.cpp)

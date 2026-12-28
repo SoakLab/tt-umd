@@ -14,8 +14,11 @@
 //    BAR2 (iATU/DMA registers, clamped to the 8 MiB cap). The TLB configuration register page is
 //    not mapped: TLB configuration goes through the driver's CONFIGURE_TLB ioctl instead of
 //    direct BAR0 register writes (see configure_tlb below).
-//  - DMA (pin pages / DMA buffers), reset, power state and sysfs-derived attributes are not
-//    supported by the driver yet; those entry points throw. numa_node is -1 and revision 0.
+//  - DMA (pin pages / DMA buffers), reset and sysfs-derived attributes are not supported by the
+//    driver yet; those entry points throw. numa_node is -1 and revision 0.
+//  - tt-wind takes no power requests, as it wakes the card for a program and lets it rest
+//    afterwards by itself. supports_power_state_requests() is false, so UMD asks the firmware for
+//    the clock with a message, as on Linux with an old KMD.
 //  - The driver's scalar NOC accesses (Quasar) are not implemented yet: tt_noc_read/write_scalar
 //    return -ENOSYS, so noc_read_scalar()/noc_write_scalar() throw like a refused access on Linux.
 //  - tt-wind has no power-aware open mode (the tt-kmd >= 2.6.0 O_APPEND opt-in); kmd_version reads
@@ -40,6 +43,7 @@
 #include "tt-umd-utils/internal/string_utils.hpp"
 #include "tt-umd/pcie/silicon_tlb_handle.hpp"
 #include "tt-umd/utils/error.hpp"
+#include "tt-umd/utils/kmd_versions.hpp"
 
 namespace tt::umd {
 
@@ -228,7 +232,7 @@ bool PCIDevice::detect_iommu(const PciDeviceInfo & /*device_info*/) { return fal
 
 // The driver does not report the negotiated link width yet ("can't be determined" per the API).
 // The PnP property DEVPKEY_PciDevice_CurrentLinkWidth of the device node would provide it.
-std::optional<uint32_t> PCIDevice::get_current_link_width() const { return std::nullopt; }
+std::optional<uint32_t> PciDeviceInfo::get_current_link_width() const { return std::nullopt; }
 
 PCIDevice::PCIDevice(int pci_device_number) :
     device_path(std::to_string(pci_device_number)),
@@ -357,9 +361,7 @@ bool PCIDevice::is_read_only_page_pinning_supported() const { return false; }
 
 void PCIDevice::unmap_for_dma(void * /*buffer*/, size_t /*size*/) { throw_not_supported("PCIDevice::unmap_for_dma"); }
 
-// tt-wind does not report a version yet; 0.0.0 keeps every KMD-version-gated optional feature
-// disabled without failing construction.
-SemVer PCIDevice::read_kmd_version() { return SemVer{0, 0, 0}; }
+SemVer PCIDevice::read_kmd_version() { return get_kmd_version(); }
 
 SemVer PCIDevice::read_kernel_version() { return SemVer{0, 0, 0}; }
 
@@ -383,16 +385,22 @@ std::unique_ptr<TlbHandle> PCIDevice::allocate_tlb(
 // allocated on this device's handle (SiliconTlbHandle guarantees that: tlb_index is the
 // driver-assigned window id).
 //
-// tlb_config arrives with local_offset already divided by the window size (register encoding);
-// only the driver-supported 2 MiB windows exist, so the NOC address is local_offset << 21.
-void PCIDevice::configure_tlb(const uint32_t tlb_index, const tlb_data &tlb_config, const bool verify) {
+// tlb_config.local_offset is a byte address, aligned to the window size.
+void PCIDevice::configure_tlb(
+    const uint32_t tlb_index, tt_tlb_t * /*tlb_handle*/, const tlb_data &tlb_config, const bool verify) {
     UMD_ASSERT(
         tlb_index < BLACKHOLE_NUM_2M_TLBS,
         error::RuntimeError,
         fmt::format("TLB index {} out of range: only 2 MiB TLB windows are supported on Windows.", tlb_index));
 
+    UMD_ASSERT(
+        tlb_config.local_offset % TLB_2M_WINDOW_SIZE == 0,
+        error::RuntimeError,
+        fmt::format(
+            "TLB index {}: address {:#x} is not aligned to the 2 MiB window.", tlb_index, tlb_config.local_offset));
+
     tt_noc_addr_config_t noc_config{};
-    noc_config.addr = tlb_config.local_offset * TLB_2M_WINDOW_SIZE;
+    noc_config.addr = tlb_config.local_offset;
     noc_config.x_end = static_cast<uint16_t>(tlb_config.x_end);
     noc_config.y_end = static_cast<uint16_t>(tlb_config.y_end);
     noc_config.x_start = static_cast<uint16_t>(tlb_config.x_start);
@@ -449,6 +457,8 @@ bool PCIDevice::is_arch_agnostic_reset_supported() { return false; }
 
 bool PCIDevice::is_tlb_dmabuf_export_supported() { return false; }
 
+bool PCIDevice::is_device_events_supported() { return false; }
+
 int PCIDevice::export_tlb_dmabuf(
     size_t /*window_size*/, const tlb_data & /*config*/, uint64_t /*offset*/, uint64_t /*size*/) {
     throw_not_supported("PCIDevice::export_tlb_dmabuf");
@@ -483,6 +493,8 @@ void PCIDevice::noc_write_scalar(
 }
 
 // The driver has no power-state interface yet; ignore quietly like old-KMD Linux does.
-void PCIDevice::set_power_state(bool /*busy*/) {}
+bool PCIDevice::supports_power_state_requests() const { return false; }
+
+bool PCIDevice::update_power_flags(uint16_t /*mask*/, uint16_t /*value*/) { return false; }
 
 }  // namespace tt::umd

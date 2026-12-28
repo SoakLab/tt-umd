@@ -6,6 +6,7 @@
 
 #include <fmt/format.h>
 
+#include <algorithm>
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -351,8 +352,12 @@ void LocalChip::map_host_mem_channels() {
             device_id);
         auto* base = static_cast<uint8_t*>(buffer->get_va());
         for (size_t channel = 0; channel < num_channels; channel++) {
+            const size_t channel_offset = channel * HostMemChannels::CHANNEL_STRIDE;
+            // The Windows driver may have found less contiguous memory than a whole channel.
             host_mem_channels_.map_channel(
-                channel, base + channel * HostMemChannels::CHANNEL_STRIDE, get_host_mem_channel_size(arch, channel));
+                channel,
+                base + channel_offset,
+                std::min(get_host_mem_channel_size(arch, channel), buffer->get_size() - channel_offset));
         }
         host_mem_channel_buffers_.push_back(std::move(buffer));
         return;
@@ -375,7 +380,7 @@ void LocalChip::map_host_mem_channels() {
             channel,
             1,
             device_id);
-        host_mem_channels_.map_channel(channel, buffer->get_va(), channel_size);
+        host_mem_channels_.map_channel(channel, buffer->get_va(), std::min(channel_size, buffer->get_size()));
         host_mem_channel_buffers_.push_back(std::move(buffer));
     }
 }
