@@ -25,7 +25,7 @@ namespace tt::umd {
 using DeviceHealthError = std::variant<
     error::FirmwareStartupError,
     error::NocHangError,
-    error::PcieHangError,
+    error::BusHangError,
     error::UnsupportedCMFWError,
     error::CMFWMismatchError,
     error::UnexpectedRoutingFirmwareConfigError,
@@ -35,7 +35,7 @@ using DeviceHealthError = std::variant<
 // Everything known about one chip. Only arch is required; every other field defaults to "not known".
 struct ChipDescription {
     tt::ARCH arch = tt::ARCH::Invalid;
-    BoardType board_type = BoardType::UNKNOWN;
+    BoardType board_type = BoardType::CUSTOM_BOARD;
     std::optional<uint64_t> board_id;
     // Identifies the physical chip across processes. A cluster where any chip lacks one gets placeholder ids that
     // are stable only within the process.

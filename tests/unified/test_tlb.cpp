@@ -11,6 +11,7 @@
 #include <cstdint>
 #include <limits>
 #include <memory>
+#include <numeric>
 #include <stdexcept>
 #include <vector>
 
@@ -21,7 +22,6 @@
 #include "tt-umd/io_window/io_window.hpp"
 #include "tt-umd/pcie/pci_device.hpp"
 #include "tt-umd/pcie/silicon_tlb_window.hpp"
-#include "tt-umd/pcie/tlb_window.hpp"
 #include "tt-umd/soc_descriptor.hpp"
 #include "tt-umd/tt_device/tt_device.hpp"
 #include "tt-umd/types/cluster_descriptor_types.hpp"
@@ -73,7 +73,7 @@ TEST_F(TestTlb, TestTlbWindowAllocateNew) {
         val++;
     }
 
-    PCIDevice* pci_device = cluster->get_tt_device(chip)->get_pci_device();
+    PCIDevice pci_device(cluster->get_tt_device(chip)->get_communication_device_id());
 
     uint32_t value_check = 0;
 
@@ -90,8 +90,8 @@ TEST_F(TestTlb, TestTlbWindowAllocateNew) {
         config.linked = 0;
         config.static_vc = 1;
 
-        std::unique_ptr<TlbWindow> tlb_window =
-            std::make_unique<SiliconTlbWindow>(pci_device->allocate_tlb(two_mb_size, TlbMapping::WC), config);
+        std::unique_ptr<SiliconTlbWindow> tlb_window =
+            std::make_unique<SiliconTlbWindow>(pci_device.allocate_tlb(two_mb_size, TlbMapping::WC), config);
 
         uint32_t readback_value = tlb_window->read32(0);
 
@@ -126,9 +126,9 @@ TEST_F(TestTlb, TestClusterExportDmabuf) {
     EXPECT_GE(fcntl(fd, F_GETFD), 0);
     close(fd);
 
-    // An address that is page-aligned but not TLB-window-aligned exercises TlbWindow's
-    // offset_from_aligned_addr translation: the window's NOC base is rounded down to a size-aligned
-    // boundary, so the export starts `addr % window_size` bytes into the window, not at its base.
+    // An address that is page-aligned but not TLB-window-aligned: the TLB entry maps the size-aligned
+    // address below it and the window base sits `addr % window_size` into the mapping, so the export
+    // starts that far into the window, not at its base.
     const uint64_t page_size = static_cast<uint64_t>(getpagesize());
     fd = cluster->export_dmabuf(chip, core, page_size, page_size);
     EXPECT_GE(fd, 0);
@@ -158,15 +158,15 @@ TEST_F(TestTlb, TestTlbWindowReuse) {
         val++;
     }
 
-    PCIDevice* pci_device = cluster->get_tt_device(chip)->get_pci_device();
+    PCIDevice pci_device(cluster->get_tt_device(chip)->get_communication_device_id());
 
     uint32_t value_check = 0;
 
     // Here it's not important how we have configured the TLB. For every read we will
     // do the reconfigure of the TLB window.
     tlb_data config{};
-    std::unique_ptr<TlbWindow> tlb_window =
-        std::make_unique<SiliconTlbWindow>(pci_device->allocate_tlb(two_mb_size, TlbMapping::WC), config);
+    std::unique_ptr<SiliconTlbWindow> tlb_window =
+        std::make_unique<SiliconTlbWindow>(pci_device.allocate_tlb(two_mb_size, TlbMapping::WC), config);
 
     for (CoreCoord core : tensix_cores) {
         tlb_data config;
@@ -207,7 +207,7 @@ TEST_F(TestTlb, DISABLED_TestTlbWindowReadRegister) {
 
     std::unique_ptr<Cluster> cluster = test_utils::make_default_test_cluster();
 
-    PCIDevice* pci_device = cluster->get_tt_device(0)->get_pci_device();
+    PCIDevice pci_device(cluster->get_tt_device(0)->get_communication_device_id());
 
     const std::vector<CoreCoord> tensix_cores =
         cluster->get_soc_descriptor(chip).get_cores(CoreType::TENSIX, CoordSystem::TRANSLATED);
@@ -224,8 +224,8 @@ TEST_F(TestTlb, DISABLED_TestTlbWindowReadRegister) {
         config.linked = 0;
         config.static_vc = 1;
 
-        std::unique_ptr<TlbWindow> tlb_window =
-            std::make_unique<SiliconTlbWindow>(pci_device->allocate_tlb(two_mb_size, TlbMapping::UC), config);
+        std::unique_ptr<SiliconTlbWindow> tlb_window =
+            std::make_unique<SiliconTlbWindow>(pci_device.allocate_tlb(two_mb_size, TlbMapping::UC), config);
 
         tlb_window->configure(config);
 
@@ -250,7 +250,7 @@ TEST_F(TestTlb, TestTlbWindowReadWrite) {
 
     const std::vector<CoreCoord> tensix_cores =
         cluster->get_soc_descriptor(chip).get_cores(CoreType::TENSIX, CoordSystem::TRANSLATED);
-    PCIDevice* pci_device = cluster->get_tt_device(chip)->get_pci_device();
+    PCIDevice pci_device(cluster->get_tt_device(chip)->get_communication_device_id());
 
     for (CoreCoord core : tensix_cores) {
         tlb_data config_write;
@@ -265,15 +265,15 @@ TEST_F(TestTlb, TestTlbWindowReadWrite) {
         config_write.linked = 0;
         config_write.static_vc = 1;
 
-        std::unique_ptr<TlbWindow> tlb_window_write =
-            std::make_unique<SiliconTlbWindow>(pci_device->allocate_tlb(two_mb_size, TlbMapping::WC), config_write);
+        std::unique_ptr<SiliconTlbWindow> tlb_window_write =
+            std::make_unique<SiliconTlbWindow>(pci_device.allocate_tlb(two_mb_size, TlbMapping::WC), config_write);
 
         tlb_window_write->write32(0, 4);
         tlb_window_write->write32(4, 0);
 
         tlb_data config_read = config_write;
-        std::unique_ptr<TlbWindow> tlb_window_read =
-            std::make_unique<SiliconTlbWindow>(pci_device->allocate_tlb(two_mb_size, TlbMapping::WC), config_read);
+        std::unique_ptr<SiliconTlbWindow> tlb_window_read =
+            std::make_unique<SiliconTlbWindow>(pci_device.allocate_tlb(two_mb_size, TlbMapping::WC), config_read);
 
         uint32_t expect4 = tlb_window_read->read32(0);
         uint32_t expect0 = tlb_window_read->read32(4);
@@ -294,7 +294,7 @@ TEST_F(TestTlb, TestTlbWindowReadWrite16) {
 
     const std::vector<CoreCoord> tensix_cores =
         cluster->get_soc_descriptor(chip).get_cores(CoreType::TENSIX, CoordSystem::TRANSLATED);
-    PCIDevice* pci_device = cluster->get_tt_device(chip)->get_pci_device();
+    PCIDevice pci_device(cluster->get_tt_device(chip)->get_communication_device_id());
 
     for (CoreCoord core : tensix_cores) {
         tlb_data config;
@@ -309,10 +309,10 @@ TEST_F(TestTlb, TestTlbWindowReadWrite16) {
         config.linked = 0;
         config.static_vc = 1;
 
-        std::unique_ptr<TlbWindow> tlb_write =
-            std::make_unique<SiliconTlbWindow>(pci_device->allocate_tlb(two_mb_size, TlbMapping::UC), config);
-        std::unique_ptr<TlbWindow> tlb_read =
-            std::make_unique<SiliconTlbWindow>(pci_device->allocate_tlb(two_mb_size, TlbMapping::UC), config);
+        std::unique_ptr<SiliconTlbWindow> tlb_write =
+            std::make_unique<SiliconTlbWindow>(pci_device.allocate_tlb(two_mb_size, TlbMapping::UC), config);
+        std::unique_ptr<SiliconTlbWindow> tlb_read =
+            std::make_unique<SiliconTlbWindow>(pci_device.allocate_tlb(two_mb_size, TlbMapping::UC), config);
 
         // Test basic write16/read16.
         tlb_write->write16(0, 0xABCD);
@@ -363,7 +363,7 @@ TEST_F(TestTlb, TestTlbWrite16DoesNotCorruptAdjacentData) {
 
     const std::vector<CoreCoord> tensix_cores =
         cluster->get_soc_descriptor(chip).get_cores(CoreType::TENSIX, CoordSystem::TRANSLATED);
-    PCIDevice* pci_device = cluster->get_tt_device(chip)->get_pci_device();
+    PCIDevice pci_device(cluster->get_tt_device(chip)->get_communication_device_id());
 
     for (CoreCoord core : tensix_cores) {
         tlb_data config;
@@ -378,10 +378,10 @@ TEST_F(TestTlb, TestTlbWrite16DoesNotCorruptAdjacentData) {
         config.linked = 0;
         config.static_vc = 1;
 
-        std::unique_ptr<TlbWindow> tlb_write =
-            std::make_unique<SiliconTlbWindow>(pci_device->allocate_tlb(two_mb_size, TlbMapping::UC), config);
-        std::unique_ptr<TlbWindow> tlb_read =
-            std::make_unique<SiliconTlbWindow>(pci_device->allocate_tlb(two_mb_size, TlbMapping::UC), config);
+        std::unique_ptr<SiliconTlbWindow> tlb_write =
+            std::make_unique<SiliconTlbWindow>(pci_device.allocate_tlb(two_mb_size, TlbMapping::UC), config);
+        std::unique_ptr<SiliconTlbWindow> tlb_read =
+            std::make_unique<SiliconTlbWindow>(pci_device.allocate_tlb(two_mb_size, TlbMapping::UC), config);
 
         // Write a known 32-bit value, then overwrite only the low half with write16.
         tlb_write->write32(0, 0xAAAABBBB);
@@ -417,12 +417,10 @@ TEST_F(TestTlb, TestTlbOffsetReadWrite) {
 
     const std::vector<CoreCoord> tensix_cores =
         cluster->get_soc_descriptor(chip).get_cores(CoreType::TENSIX, CoordSystem::TRANSLATED);
-    PCIDevice* pci_device = cluster->get_tt_device(chip)->get_pci_device();
+    PCIDevice pci_device(cluster->get_tt_device(chip)->get_communication_device_id());
 
     std::vector<uint8_t> write_pattern(0x100, 0);
-    for (size_t i = 0; i < write_pattern.size(); ++i) {
-        write_pattern[i] = (i % 256);
-    }
+    std::iota(write_pattern.begin(), write_pattern.end(), uint8_t{0});
 
     for (CoreCoord core : tensix_cores) {
         cluster->write_to_device(write_pattern.data(), write_pattern.size(), chip, core, one_mb);
@@ -439,12 +437,12 @@ TEST_F(TestTlb, TestTlbOffsetReadWrite) {
         config.linked = 0;
         config.static_vc = 1;
 
-        std::unique_ptr<TlbWindow> read_aligned =
-            std::make_unique<SiliconTlbWindow>(pci_device->allocate_tlb(two_mb, TlbMapping::WC), config);
+        std::unique_ptr<SiliconTlbWindow> read_aligned =
+            std::make_unique<SiliconTlbWindow>(pci_device.allocate_tlb(two_mb, TlbMapping::WC), config);
 
         config.local_offset = one_mb;
-        std::unique_ptr<TlbWindow> read_unaligned =
-            std::make_unique<SiliconTlbWindow>(pci_device->allocate_tlb(two_mb, TlbMapping::WC), config);
+        std::unique_ptr<SiliconTlbWindow> read_unaligned =
+            std::make_unique<SiliconTlbWindow>(pci_device.allocate_tlb(two_mb, TlbMapping::WC), config);
 
         std::vector<uint8_t> readback_aligned(0x100, 0);
         read_aligned->read_block(one_mb, readback_aligned.data(), readback_aligned.size());
@@ -477,10 +475,10 @@ TEST_F(TestTlb, TestTlbReadAcrossWindowBoundary) {
     constexpr uint64_t boundary_addr = 0x30000000;
 
     std::unique_ptr<Cluster> cluster = test_utils::make_default_test_cluster();
-    PCIDevice* pci_device = cluster->get_tt_device(chip)->get_pci_device();
+    PCIDevice pci_device(cluster->get_tt_device(chip)->get_communication_device_id());
     const CoreCoord dram_core =
         cluster->get_soc_descriptor(chip).get_dram_core_for_channel(0, 0, CoordSystem::TRANSLATED);
-    SiliconTlbWindow window(pci_device->allocate_tlb(window_size, TlbMapping::WC));
+    SiliconTlbWindow window(pci_device.allocate_tlb(window_size, TlbMapping::WC));
 
     // Covers both reads below, [boundary_addr - 4, boundary_addr + 32).
     std::vector<uint8_t> pattern(36);
@@ -514,7 +512,7 @@ TEST_F(TestTlb, TestTlbAccessOutofBounds) {
 
     const std::vector<CoreCoord> tensix_cores =
         cluster->get_soc_descriptor(chip).get_cores(CoreType::TENSIX, CoordSystem::TRANSLATED);
-    PCIDevice* pci_device = cluster->get_tt_device(chip)->get_pci_device();
+    PCIDevice pci_device(cluster->get_tt_device(chip)->get_communication_device_id());
 
     for (CoreCoord core : tensix_cores) {
         tlb_data config;
@@ -529,12 +527,12 @@ TEST_F(TestTlb, TestTlbAccessOutofBounds) {
         config.linked = 0;
         config.static_vc = 1;
 
-        std::unique_ptr<TlbWindow> read_aligned =
-            std::make_unique<SiliconTlbWindow>(pci_device->allocate_tlb(two_mb, TlbMapping::WC), config);
+        std::unique_ptr<SiliconTlbWindow> read_aligned =
+            std::make_unique<SiliconTlbWindow>(pci_device.allocate_tlb(two_mb, TlbMapping::WC), config);
 
         config.local_offset = one_mb;
-        std::unique_ptr<TlbWindow> read_unaligned =
-            std::make_unique<SiliconTlbWindow>(pci_device->allocate_tlb(two_mb, TlbMapping::WC), config);
+        std::unique_ptr<SiliconTlbWindow> read_unaligned =
+            std::make_unique<SiliconTlbWindow>(pci_device.allocate_tlb(two_mb, TlbMapping::WC), config);
 
         std::vector<uint8_t> readback_aligned(0x100, 0);
         read_aligned->read_block(one_mb, readback_aligned.data(), readback_aligned.size());
@@ -557,7 +555,7 @@ TEST_F(TestTlb, TestTlbAccessOutofBounds) {
 }
 
 // Exercises a TLB window purely through the Base API IoWindow interface: every call below goes
-// through an IoWindow& rather than the concrete type, so this fails if TlbWindow ever stops
+// through an IoWindow& rather than the concrete type, so this fails if SiliconTlbWindow ever stops
 // satisfying the spec surface.
 TEST_F(TestTlb, IoWindowInterface) {
     if (!is_kmd_version_good()) {
@@ -570,11 +568,11 @@ TEST_F(TestTlb, IoWindowInterface) {
     constexpr uint64_t l1_addr = 0x100;
 
     std::unique_ptr<Cluster> cluster = test_utils::make_default_test_cluster();
-    PCIDevice* pci_device = cluster->get_tt_device(chip)->get_pci_device();
+    PCIDevice pci_device(cluster->get_tt_device(chip)->get_communication_device_id());
     const CoreCoord tensix_core =
         cluster->get_soc_descriptor(chip).get_cores(CoreType::TENSIX, CoordSystem::TRANSLATED)[0];
 
-    SiliconTlbWindow tlb_window(pci_device->allocate_tlb(window_size, TlbMapping::WC));
+    SiliconTlbWindow tlb_window(pci_device.allocate_tlb(window_size, TlbMapping::WC));
     IoWindow& window = tlb_window;
 
     TargetIoWindowConfig target;
@@ -709,7 +707,7 @@ TEST_F(TestTlb, CreateMulticastIoWindow) {
     constexpr uint32_t pattern = 0xc0ffee00;
 
     std::unique_ptr<Cluster> cluster = test_utils::make_default_test_cluster();
-    if (!cluster->get_soc_descriptor(chip).noc_translation_enabled) {
+    if (!cluster->get_soc_descriptor(chip).get_noc_translation_enabled()) {
         GTEST_SKIP() << "Multicast requires NOC translation.";
     }
     const std::vector<CoreCoord> tensix_cores =
@@ -799,7 +797,7 @@ TEST_P(TestTlbRegisterReconfigure, L1RoundTrip) {
     constexpr uint64_t l1_start = 0x100;
 
     std::unique_ptr<Cluster> cluster = test_utils::make_default_test_cluster();
-    PCIDevice* pci_device = cluster->get_tt_device(chip)->get_pci_device();
+    PCIDevice pci_device(cluster->get_tt_device(chip)->get_communication_device_id());
     const auto& tensix_cores = cluster->get_soc_descriptor(chip).get_cores(CoreType::TENSIX, CoordSystem::TRANSLATED);
 
     const size_t num_words = ((1 << 20) + (1 << 17)) / sizeof(uint32_t);
@@ -813,7 +811,7 @@ TEST_P(TestTlbRegisterReconfigure, L1RoundTrip) {
     for (auto it = tensix_cores.begin(); it != cores_end; ++it) {
         tt_xy_pair xy{it->x, it->y};
 
-        auto tlb_window = std::make_unique<SiliconTlbWindow>(pci_device->allocate_tlb(tlb_size, TlbMapping::UC));
+        auto tlb_window = std::make_unique<SiliconTlbWindow>(pci_device.allocate_tlb(tlb_size, TlbMapping::UC));
 
         write_register_reconfigure(*tlb_window, pattern.data(), xy, l1_start, test_size, NocId::NOC0, GetParam());
 

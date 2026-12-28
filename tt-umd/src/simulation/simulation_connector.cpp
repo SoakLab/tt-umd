@@ -6,7 +6,6 @@
 
 #include <fmt/format.h>
 
-#include <algorithm>
 #include <filesystem>
 #include <map>
 #include <memory>
@@ -64,6 +63,17 @@ Classification classify(const std::filesystem::path& simulator_path) {
         std::filesystem::is_directory(simulator_path, ec),
         error::RuntimeError,
         fmt::format("Simulator path is neither a .so file nor a directory: {}", simulator_path.string()));
+    // A directory that cannot be listed would read as one with no sockets, i.e. an RTL build to
+    // host, and fail later on an unrelated missing file. Most likely it is another user's server.
+    std::filesystem::directory_iterator listing(simulator_path, ec);
+    UMD_ASSERT(
+        !ec,
+        error::RuntimeError,
+        fmt::format(
+            "Cannot read simulator directory {}: {}. A simulation server directory is private to the user who "
+            "started the server.",
+            simulator_path.string(),
+            ec.message()));
     // A directory that holds per-chip simulation sockets means a host is already serving there, so
     // attach as a client; any other directory is an RTL build we host.
     const auto sockets = SimulationServerSocket::sockets_in_directory(simulator_path);
@@ -98,30 +108,6 @@ Classification classify(const std::filesystem::path& simulator_path) {
             sockets.size(),
             simulator_path.string()));
     return {SimulationConnector::Role::Client, std::nullopt, std::move(live_sockets)};
-}
-
-// A server is gone when it published sockets and not one of them still has a listener: the host
-// that bound them died without tearing them down. A directory with no socket at all is not gone --
-// it reads exactly like a host that has claimed its directory and not bound yet -- so neither the
-// listing nor the sweep may act on it.
-bool is_server_gone(const SimulationServerInfo& server) {
-    return !server.sockets.empty() &&
-           std::none_of(server.sockets.begin(), server.sockets.end(), [](const auto& socket) {
-               return SimulationServerSocket::is_live(socket.second);
-           });
-}
-
-// Clears up after a server that is gone. Best-effort and quiet when it fails: simulation sockets
-// are cross-user by design, and another user's directory cannot be removed from the temp
-// directory, which every scan would otherwise report.
-bool remove_server_directory(const SimulationServerInfo& server) {
-    std::error_code ec;
-    std::filesystem::remove_all(server.directory, ec);
-    if (ec) {
-        log_debug(LogUMD, "Could not remove {}: {}", server.directory.string(), ec.message());
-        return false;
-    }
-    return true;
 }
 
 // Host path: bring up the in-process backend (the direct hot path). Serving, if requested, is
@@ -189,19 +175,17 @@ SimulationConnector::ServerScan SimulationConnector::scan_servers() {
     ServerScan scan;
     for (const auto& [index, directory] : SimulationServerSocket::list_server_directories()) {
         SimulationServerInfo server{index, directory, SimulationServerSocket::sockets_in_directory(directory)};
-        if (!is_server_gone(server)) {
-            scan.live.push_back(std::move(server));
-            continue;
+        switch (SimulationServerSocket::sweep_server_directory(directory)) {
+            case SimulationServerSocket::SweepResult::Live:
+                scan.live.push_back(std::move(server));
+                break;
+            case SimulationServerSocket::SweepResult::Removed:
+                scan.removed.push_back(std::move(server));
+                break;
+            case SimulationServerSocket::SweepResult::Unremovable:
+                // Not a server anything can attach to, and not cleared up either: in neither half.
+                break;
         }
-        // Asked again immediately before removing: the probe above and the removal are not one
-        // operation, and a host may bind a stale socket in between (SimulationServerSocket::create
-        // reclaims one). This narrows that window; only a claim on the directory itself would
-        // close it.
-        if (is_server_gone(server) && remove_server_directory(server)) {
-            scan.removed.push_back(std::move(server));
-        }
-        // A server that is gone and could not be removed is in neither half: not a server anything
-        // can attach to, and not ours to clear up.
     }
     return scan;
 }
@@ -319,7 +303,7 @@ SimulationConnector::Result SimulationConnector::discover(const SimulationConnec
     result.connection.simulator = simulator_path;
     result.connection.backend = backend;
     const SocDescriptor& soc_descriptor = devices.at(chip_id)->get_soc_descriptor();
-    result.connection.arch = soc_descriptor.arch;
+    result.connection.arch = soc_descriptor.get_arch();
     // The host's topology is what the simulator build describes, never one a caller hands in: the
     // simulator was not configured from it, so it could name chips that have no device here.
     if (options.cluster_descriptor != nullptr) {
@@ -330,7 +314,10 @@ SimulationConnector::Result SimulationConnector::discover(const SimulationConnec
             simulator_path.string());
     }
     result.cluster_descriptor = build_topology(
-        describe_cluster(simulator_path).yaml, devices, result.connection.arch, soc_descriptor.noc_translation_enabled);
+        describe_cluster(simulator_path).yaml,
+        devices,
+        result.connection.arch,
+        soc_descriptor.get_noc_translation_enabled());
     // Serve that same topology, so every client that attaches sees the cluster this host reports.
     if (socket) {
         host_device.adopt_socket(std::move(socket), result.cluster_descriptor->serialize());
