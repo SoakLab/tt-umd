@@ -2,7 +2,7 @@
 
 tt-umd는 프로그램과 Tenstorrent 카드의 드라이버 사이에 있는 라이브러리입니다. tt-metal, TT-NN, tt-exalens가 이 위에서 돕니다.
 
-이 가지는 **tt-umd 0.9.17을 윈도우 11로 옮긴 것이고, [tt-wind](https://github.com/SoakLab/tt-wind) 드라이버와 함께 씁니다.**
+이 가지는 **tt-umd 0.9.20을 윈도우 11로 옮긴 것이고, [tt-wind](https://github.com/SoakLab/tt-wind) 드라이버와 함께 씁니다.**
 tt-wind가 리눅스의 tt-kmd 자리를 맡습니다. 개인이 만드는 프로젝트이며 Tenstorrent가 만들거나 지원하지 않습니다.
 [English](README.md)
 
@@ -24,22 +24,22 @@ tt-wind가 리눅스의 tt-kmd 자리를 맡습니다. 개인이 만드는 프�
 | 부품 | 버전 |
 |---|---|
 | 드라이버 | [tt-wind](https://github.com/SoakLab/tt-wind) 100.4.8.0 |
-| **tt-umd (이 가지)** | **0.9.17**, 설치 꾸러미(wheel)로는 0.9.17+windows1 |
-| [tt-exalens](https://github.com/SoakLab/tt-exalens) | 0.4.4+windows1. 정확히 tt-umd 0.9.17을 요구합니다 |
-| [tt-metal](https://github.com/SoakLab/tt-metal/tree/p150-windows/windows) | 자기 안에 따로 든 tt-umd(원본 tt-metal이 정한 0.9.13)를 쓰고, 이것은 쓰지 않습니다 |
+| **tt-umd (이 가지)** | **0.9.20**, 설치 꾸러미(wheel)로는 0.9.20+windows1 |
+| [tt-exalens](https://github.com/SoakLab/tt-exalens) | 0.4.6+windows1. 정확히 tt-umd 0.9.20을 요구합니다 |
+| [tt-metal](https://github.com/SoakLab/tt-metal/tree/p150-windows/windows) | 자기 안에 따로 든 tt-umd를 쓰고 이 꾸러미는 쓰지 않습니다. tt-metal 0.86에 든 것이 이 가지이고, 0.81에 든 것은 0.9.13입니다 |
 
-`+windows1`은 윈도우로 옮긴 판이라는 표시입니다. `tt-umd==0.9.17`이라는 조건은 이 판도 받아들입니다
+`+windows1`은 윈도우로 옮긴 판이라는 표시입니다. `tt-umd==0.9.20`이라는 조건은 이 판도 받아들입니다
 ([PEP 440](https://peps.python.org/pep-0440/#version-matching)).
 
 ## 이 포크에서 바꾼 것
 
 | | 누구의 것 | 더해진 것 |
 |---|---|---|
-| 1 | [Tenstorrent](https://github.com/tenstorrent/tt-umd), 2026년 11월 20일 (0.9.17) | 리눅스용 tt-umd |
+| 1 | [Tenstorrent](https://github.com/tenstorrent/tt-umd), 2026년 12월 18일 (0.9.20) | 리눅스용 tt-umd |
 | 2 | [InputNamePlz](https://github.com/InputNamePlz/tt-umd), 2026년 12월 3일까지 커밋 16개 | 윈도우로 옮기는 일의 대부분 |
 | 3 | **이 포크**, 2026년 12월 26일부터 | 아래에 적은 것 |
 
-직접 비교하려면 `git diff 4199949e p100-p150`를 실행하세요.
+윈도우로 옮기며 바뀐 것 전부를 보려면 `git diff 4d4139a3 p100-p150`를 실행하세요.
 
 | 커밋 | 하는 일 |
 |---|---|
@@ -47,6 +47,8 @@ tt-wind가 리눅스의 tt-kmd 자리를 맡습니다. 개인이 만드는 프�
 | `217b8a02` | 리눅스처럼 [읽기와 쓰기를 다른 통로로](#읽기와-쓰기를-다른-통로로) |
 | `49ed69f2` | 작업 관리자에 보일 [카드의 사용률과 메모리](#카드의-사용률과-메모리) |
 | `27421e01`, `a9fb3a77` | 윈도우용 파이썬 모듈, 라이선스를 모두 담은 설치 꾸러미, 이 안내문 |
+| `06b3d382`, `c5876abd` | tt-umd 0.9.20에 맞춤 |
+| `97ce02c4` | 0.9.20 뒤인 12월 24일에 Tenstorrent가 고친 것([#4370](https://github.com/tenstorrent/tt-umd/pull/4370)): 프로그램이 기다리다 포기한 뒤에야 온 펌웨어의 답을 버립니다. 전에는 다음 메시지가 그것을 자기 답으로 알았습니다 |
 
 가지 `p100-p150-v2`에는 앞의 세 가지가 tt-umd 0.9.13 위에 있습니다. 이 포트의 tt-metal 0.81이 그것을 씁니다. tt-metal 0.86은 가지 `p100-p150`을 씁니다.
 
@@ -92,7 +94,7 @@ git clone -b p100-p150 https://github.com/SoakLab/tt-umd.git
 cd tt-umd
 windows\build-python.cmd "C:\Program Files\Python313\python.exe"
 "C:\Program Files\Python313\python.exe" windows\make_wheel.py wheels
-pip install wheels\tt_umd-0.9.17+windows1-cp313-cp313-win_amd64.whl
+pip install wheels\tt_umd-0.9.20+windows1-cp313-cp313-win_amd64.whl
 ```
 
 그냥 `pip install tt-umd`라고 하면 PyPI에서 찾는데, 거기에는 리눅스용만 있습니다.
@@ -124,8 +126,8 @@ cmake --build .build/windows-msvc
 
 PC 한 대, p150a 한 장(펌웨어 19.18, 코어 120개, tt-wind 100.4.8.0)에서 확인했습니다.
 
-- tt-umd의 시험. 카드를 다시 시작하거나 전력 한계를 바꾸는 시험은 뺐습니다. 카드에서 262개, 카드 없이 437개가 통과했고 실패는
-  없습니다. 44개는 이 카드에서는 스스로 건너뜁니다.
+- tt-umd의 시험. 카드를 다시 시작하거나 전력 한계를 바꾸는 시험과, 리눅스에만 있는 것이 필요한 시험은 뺐습니다. 카드에서 287개,
+  카드 없이 563개가 통과했고 실패는 없습니다. 108개는 이 카드에서는 스스로 건너뜁니다.
 - tt-metal과 TT-NN을 이 위에서 돌려 모두 몇 시간 동안 계산했습니다.
 - 파이썬 모듈: 잠금, 그리고 tt-exalens와 TT-LLK 시험이 쓰는 기능.
 

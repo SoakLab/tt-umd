@@ -1,5 +1,5 @@
 > [!IMPORTANT]
-> **This branch is the Windows port of tt-umd 0.9.17, for the [tt-wind](https://github.com/SoakLab/tt-wind) driver**
+> **This branch is the Windows port of tt-umd 0.9.20, for the [tt-wind](https://github.com/SoakLab/tt-wind) driver**
 > (Windows 11, Blackhole p100 and p150). A community project, not made or supported by Tenstorrent.
 >
 > - **Start here: [windows/README.md](windows/README.md)** (versions, build, Python module, what was tested, what does not

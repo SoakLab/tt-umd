@@ -2,7 +2,7 @@
 
 tt-umd is the library between a program and the driver of a Tenstorrent card. tt-metal, TT-NN and tt-exalens are built on it.
 
-This branch is the port of **tt-umd 0.9.17 to Windows 11, for the [tt-wind](https://github.com/SoakLab/tt-wind) driver**,
+This branch is the port of **tt-umd 0.9.20 to Windows 11, for the [tt-wind](https://github.com/SoakLab/tt-wind) driver**,
 which takes the place of Linux's tt-kmd. A community project, not made or supported by Tenstorrent. [한국어](README.ko.md)
 
 **Packages:** the Python module is in the [releases](https://github.com/SoakLab/tt-umd/releases), so it does not have to be
@@ -24,22 +24,22 @@ built. The port of [tt-exalens](https://github.com/SoakLab/tt-exalens), which ne
 | Part | Version |
 |---|---|
 | Driver | [tt-wind](https://github.com/SoakLab/tt-wind) 100.4.8.0 |
-| **tt-umd, this branch** | **0.9.17**, as a wheel 0.9.17+windows1 |
-| [tt-exalens](https://github.com/SoakLab/tt-exalens) | 0.4.4+windows1. It asks for exactly tt-umd 0.9.17 |
-| [tt-metal](https://github.com/SoakLab/tt-metal/tree/p150-windows/windows) | has its own copy of tt-umd built in (0.9.13, the version that upstream's tt-metal names) and does not use this one |
+| **tt-umd, this branch** | **0.9.20**, as a wheel 0.9.20+windows1 |
+| [tt-exalens](https://github.com/SoakLab/tt-exalens) | 0.4.6+windows1. It asks for exactly tt-umd 0.9.20 |
+| [tt-metal](https://github.com/SoakLab/tt-metal/tree/p150-windows/windows) | has its own copy of tt-umd built in and does not use this wheel. In tt-metal 0.86 it is this branch, in 0.81 it is 0.9.13 |
 
-`+windows1` marks the port. A requirement such as `tt-umd==0.9.17` accepts it
+`+windows1` marks the port. A requirement such as `tt-umd==0.9.20` accepts it
 ([PEP 440](https://peps.python.org/pep-0440/#version-matching)).
 
 ## What this fork changed
 
 | | From | What it added |
 |---|---|---|
-| 1 | [Tenstorrent](https://github.com/tenstorrent/tt-umd), 20 November 2026 (0.9.17) | tt-umd for Linux |
+| 1 | [Tenstorrent](https://github.com/tenstorrent/tt-umd), 18 December 2026 (0.9.20) | tt-umd for Linux |
 | 2 | [InputNamePlz](https://github.com/InputNamePlz/tt-umd), 16 commits up to 3 December 2026 | most of the port to Windows |
 | 3 | **This fork**, since 26 December 2026 | what follows |
 
-To see the difference yourself: `git diff 4199949e p100-p150`.
+To see the whole port: `git diff 4d4139a3 p100-p150`.
 
 | Commit | What it does |
 |---|---|
@@ -47,6 +47,8 @@ To see the difference yourself: `git diff 4199949e p100-p150`.
 | `217b8a02` | [Reads and writes on separate channels](#reads-and-writes-on-separate-channels), as on Linux |
 | `49ed69f2` | [Load and memory of the card](#load-and-memory-of-the-card) for Task Manager |
 | `27421e01`, `a9fb3a77` | The Python module on Windows, its package with all licences, and this guide |
+| `06b3d382`, `c5876abd` | The port on tt-umd 0.9.20 |
+| `97ce02c4` | A change of Tenstorrent from 24 December, after 0.9.20 ([#4370](https://github.com/tenstorrent/tt-umd/pull/4370)): if the firmware answers a message only after the program gave up, the late answer is thrown away. Before, the next message took it for its own |
 
 The branch `p100-p150-v2` has the first three on tt-umd 0.9.13, for the tt-metal 0.81 of this port. Its tt-metal 0.86 uses the branch `p100-p150`.
 
@@ -95,7 +97,7 @@ git clone -b p100-p150 https://github.com/SoakLab/tt-umd.git
 cd tt-umd
 windows\build-python.cmd "C:\Program Files\Python313\python.exe"
 "C:\Program Files\Python313\python.exe" windows\make_wheel.py wheels
-pip install wheels\tt_umd-0.9.17+windows1-cp313-cp313-win_amd64.whl
+pip install wheels\tt_umd-0.9.20+windows1-cp313-cp313-win_amd64.whl
 ```
 
 `pip install tt-umd` alone looks at PyPI, which has the Linux package only.
@@ -148,8 +150,8 @@ targets; consumers of `umd::tt-umd` get no `<windows.h>` and none of its macros.
 
 On one PC with one p150a (firmware 19.18, 120 cores, tt-wind 100.4.8.0):
 
-- The tests of tt-umd, without the ones that restart the card or change its power limit: 262 on the card and 437 without
-  it passed, none failed, 44 skipped themselves on this card.
+- The tests of tt-umd, without the ones that restart the card, change its power limit or need something that only Linux
+  has: 287 on the card and 563 without it passed, none failed, 108 skipped themselves on this card.
 - tt-metal and TT-NN on top of it, for several hours of calculations in all.
 - The Python module: the lock, and all that tt-exalens and the tests of TT-LLK use of it.
 
