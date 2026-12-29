@@ -49,6 +49,8 @@ To see the whole port: `git diff 4d4139a3 p100-p150`.
 | `27421e01`, `a9fb3a77` | The Python module on Windows, its package with all licences, and this guide |
 | `06b3d382`, `c5876abd` | The port on tt-umd 0.9.20 |
 | `97ce02c4` | A change of Tenstorrent from 24 December, after 0.9.20 ([#4370](https://github.com/tenstorrent/tt-umd/pull/4370)): if the firmware answers a message only after the program gave up, the late answer is thrown away. Before, the next message took it for its own |
+| `80b8f6a5` | [The card reads and writes the memory of a program itself](#the-memory-of-a-program-itself) |
+| `a88c040f` | [A card that has stopped answering](#a-card-that-has-stopped-answering) is reported to the driver |
 
 The branch `p100-p150-v2` has the first three on tt-umd 0.9.13, for the tt-metal 0.81 of this port. Its tt-metal 0.86 uses the branch `p100-p150`.
 
@@ -82,6 +84,30 @@ Programs give out the memory of the card and start its cores without the driver,
 thousandths. Task Manager and `ttwind-info` show them. It is to be called about once a second. The driver forgets the load
 after three seconds, and everything when the program closes the card, so a program that crashed leaves nothing behind. With
 a driver before 100.4.7.0 it returns an error and does nothing.
+
+### The memory of a program itself
+
+Normally a program copies its data into a buffer of the driver, and the card fetches it from there. With
+`SystemMemoryAllocator::map_user_buffer()` and `allocate_buffer()` the card reads and writes the memory of the program
+directly, as on Linux with an IOMMU. This saves the copy, which costs time of the processor and can be slower than a fast PCIe
+link. It needs all of this:
+
+- tt-wind 100.4.10.1 or newer. Its INF asks Windows to put the card behind the IOMMU ("DMA remapping").
+- Windows 11 24H2 or newer.
+- An IOMMU that is on in the BIOS ("IOMMU" or "AMD-Vi" with AMD, "VT-d" with Intel).
+
+If one of them is missing, `is_user_buffer_mapping_supported()` says no, and programs such as tt-metal copy as before. The IOMMU is
+not only what makes the addresses fit. It also keeps the card away from memory that is no longer lent to it: a program can
+crash in the middle of a transfer, and Windows then gives its memory to others while the card is still writing.
+
+Different from Linux: memory lent with `bind_to_noc` has the same address with and without it, and never takes the address of the
+1 GiB buffer. The number of host memory channels stays one.
+
+### A card that has stopped answering
+
+Each further read of a hung card can stop the whole PC. When the hang check of tt-umd finds one, `tt_windows_report_hang()` now
+tells tt-wind (100.4.9.0 or newer). The driver takes the card away from every program until it has been reset, or the PC has
+been switched off and on again. The program gets an error or ends, and the PC goes on working.
 
 These methods are free to use, change and improve, for other drivers and systems too: the direction of a window can as well be
 found from its first access, or be fixed for a whole group of windows, and the load can be sent for each core, each link or
@@ -148,19 +174,22 @@ targets; consumers of `umd::tt-umd` get no `<windows.h>` and none of its macros.
 
 ## What has been tested
 
-On one PC with one p150a (firmware 19.18, 120 cores, tt-wind 100.4.8.0):
+On one PC with one p150a (firmware 19.18, 120 cores, tt-wind 100.4.10.1, Windows 11 26H2, PCIe 4.0 x4, AMD IOMMU):
 
 - The tests of tt-umd, without the ones that restart the card, change its power limit or need something that only Linux
-  has: 287 on the card and 563 without it passed, none failed, 108 skipped themselves on this card.
+  has: 346 on the card and 563 without it passed, none failed, 121 skipped themselves on this card.
+- Memory lent to the card, with eight cores copying 14 GB/s through it: the program was killed in the middle, and the memory
+  was taken back in the middle 40 times. Windows went on, no value changed after the memory had been taken back, and the card
+  calculated right afterwards.
 - tt-metal and TT-NN on top of it, for several hours of calculations in all.
 - The Python module: the lock, and all that tt-exalens and the tests of TT-LLK use of it.
 
-Not tested: Wormhole, p300, and more than one card.
+Not tested: Wormhole, p300, more than one card, lent memory with an Intel IOMMU, and how much faster it is on a PCIe 5.0 x16 link.
 
 ## Not supported on Windows
 
-JTAG library loading is untested, IOMMU/DMA buffers, dma-buf export, simulation, UBB warm reset, and the
-multi-process warm-reset notification sockets. SIGBUS-style recovery from failed device accesses is not
+The DMA engine of the card itself (the cores of the card move the data), dma-buf export, simulation, UBB warm reset, and the
+multi-process warm-reset notification sockets. JTAG library loading is untested. SIGBUS-style recovery from failed device accesses is not
 implemented (accesses are not guarded).
 
 ## Questions and problems
