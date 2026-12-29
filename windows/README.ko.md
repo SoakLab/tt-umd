@@ -23,7 +23,7 @@ tt-wind가 리눅스의 tt-kmd 자리를 맡습니다. 개인이 만드는 프�
 
 | 부품 | 버전 |
 |---|---|
-| 드라이버 | [tt-wind](https://github.com/SoakLab/tt-wind) 100.4.8.0 |
+| 드라이버 | [tt-wind](https://github.com/SoakLab/tt-wind) 100.4.11.0 |
 | **tt-umd (이 가지)** | **0.9.20**, 설치 꾸러미(wheel)로는 0.9.20+windows1 |
 | [tt-exalens](https://github.com/SoakLab/tt-exalens) | 0.4.6+windows1. 정확히 tt-umd 0.9.20을 요구합니다 |
 | [tt-metal](https://github.com/SoakLab/tt-metal/tree/p150-windows/windows) | 자기 안에 따로 든 tt-umd를 쓰고 이 꾸러미는 쓰지 않습니다. tt-metal 0.86에 든 것이 이 가지이고, 0.81에 든 것은 0.9.13입니다 |
@@ -150,7 +150,7 @@ cmake --build .build/windows-msvc
 
 ## 시험한 것
 
-PC 한 대, p150a 한 장(펌웨어 19.18, 코어 120개, tt-wind 100.4.10.1, 윈도우 11 26H2, PCIe 4.0 x4, AMD IOMMU)에서 확인했습니다.
+PC 한 대, p150a 한 장(펌웨어 19.18, 코어 120개, tt-wind 100.4.11.0, 윈도우 11 26H2, PCIe 4.0 x4, AMD IOMMU)에서 확인했습니다.
 
 - tt-umd의 시험. 카드를 다시 시작하거나 전력 한계를 바꾸는 시험과, 리눅스에만 있는 것이 필요한 시험은 뺐습니다. 카드에서 346개,
   카드 없이 563개가 통과했고 실패는 없습니다. 121개는 이 카드에서는 스스로 건너뜁니다.

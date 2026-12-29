@@ -23,7 +23,7 @@ built. The port of [tt-exalens](https://github.com/SoakLab/tt-exalens), which ne
 
 | Part | Version |
 |---|---|
-| Driver | [tt-wind](https://github.com/SoakLab/tt-wind) 100.4.8.0 |
+| Driver | [tt-wind](https://github.com/SoakLab/tt-wind) 100.4.11.0 |
 | **tt-umd, this branch** | **0.9.20**, as a wheel 0.9.20+windows1 |
 | [tt-exalens](https://github.com/SoakLab/tt-exalens) | 0.4.6+windows1. It asks for exactly tt-umd 0.9.20 |
 | [tt-metal](https://github.com/SoakLab/tt-metal/tree/p150-windows/windows) | has its own copy of tt-umd built in and does not use this wheel. In tt-metal 0.86 it is this branch, in 0.81 it is 0.9.13 |
@@ -175,7 +175,7 @@ targets; consumers of `umd::tt-umd` get no `<windows.h>` and none of its macros.
 
 ## What has been tested
 
-On one PC with one p150a (firmware 19.18, 120 cores, tt-wind 100.4.10.1, Windows 11 26H2, PCIe 4.0 x4, AMD IOMMU):
+On one PC with one p150a (firmware 19.18, 120 cores, tt-wind 100.4.11.0, Windows 11 26H2, PCIe 4.0 x4, AMD IOMMU):
 
 - The tests of tt-umd, without the ones that restart the card, change its power limit or need something that only Linux
   has: 346 on the card and 563 without it passed, none failed, 121 skipped themselves on this card.
