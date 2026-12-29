@@ -90,7 +90,8 @@ a driver before 100.4.7.0 it returns an error and does nothing.
 Normally a program copies its data into a buffer of the driver, and the card fetches it from there. With
 `SystemMemoryAllocator::map_user_buffer()` and `allocate_buffer()` the card reads and writes the memory of the program
 directly, as on Linux with an IOMMU. This saves the copy, which costs time of the processor and can be slower than a fast PCIe
-link. It needs all of this:
+link. Lending itself took about 0.5 seconds per GB here, so it is for memory that is used for many transfers. It needs
+all of this:
 
 - tt-wind 100.4.11.0 or newer. Its INF asks Windows to put the card behind the IOMMU ("DMA remapping").
 - Windows 11 24H2 or newer.
