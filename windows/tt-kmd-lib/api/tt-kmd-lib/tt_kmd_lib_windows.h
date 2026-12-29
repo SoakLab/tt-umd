@@ -116,7 +116,7 @@ int tt_windows_map_sysmem(tt_device_t* dev, uint64_t offset, uint64_t length, vo
  * @brief Can tt_pin_pages() give the card access to memory of this program?
  *
  * Only if Windows has put the card behind the IOMMU, which takes Windows 11
- * 24H2, an IOMMU that is switched on in the BIOS, and tt-wind 100.4.10.1.
+ * 24H2, an IOMMU that is switched on in the BIOS, and tt-wind 100.4.11.0.
  *
  * @param dev Device handle
  * @param out_can_pin 1 if it can, 0 if not (also with an older driver)
@@ -151,7 +151,7 @@ int tt_windows_report_use(tt_device_t* dev, uint64_t memory_used, uint32_t busy_
  *
  * @param dev Device handle; it can still ask for a reset afterwards
  * @return 0 on success, also if the driver knew already; negative error code on
- *         failure, which includes a driver before 100.4.10.1
+ *         failure, which includes a driver before 100.4.11.0
  */
 int tt_windows_report_hang(tt_device_t* dev);
 

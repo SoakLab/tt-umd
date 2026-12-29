@@ -92,7 +92,7 @@ Normally a program copies its data into a buffer of the driver, and the card fet
 directly, as on Linux with an IOMMU. This saves the copy, which costs time of the processor and can be slower than a fast PCIe
 link. It needs all of this:
 
-- tt-wind 100.4.10.1 or newer. Its INF asks Windows to put the card behind the IOMMU ("DMA remapping").
+- tt-wind 100.4.11.0 or newer. Its INF asks Windows to put the card behind the IOMMU ("DMA remapping").
 - Windows 11 24H2 or newer.
 - An IOMMU that is on in the BIOS ("IOMMU" or "AMD-Vi" with AMD, "VT-d" with Intel).
 
@@ -106,7 +106,7 @@ Different from Linux: memory lent with `bind_to_noc` has the same address with a
 ### A card that has stopped answering
 
 Each further read of a hung card can stop the whole PC. When the hang check of tt-umd finds one, `tt_windows_report_hang()` now
-tells tt-wind (100.4.10.1 or newer). The driver takes the card away from every program until it has been reset, or the PC has
+tells tt-wind (100.4.11.0 or newer). The driver takes the card away from every program until it has been reset, or the PC has
 been switched off and on again. The program gets an error or ends, and the PC goes on working.
 
 These methods are free to use, change and improve, for other drivers and systems too: the direction of a window can as well be
