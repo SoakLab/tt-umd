@@ -148,6 +148,10 @@ static int win_err_to_errno(DWORD err) {
         case ERROR_INVALID_ADDRESS:
         case ERROR_BAD_LENGTH:
             return -EINVAL;
+        case ERROR_NOACCESS: /* STATUS_ACCESS_VIOLATION */
+            return -EFAULT;
+        case ERROR_ALREADY_EXISTS:
+            return -EEXIST;
         case ERROR_NOT_ENOUGH_MEMORY:
         case ERROR_OUTOFMEMORY:
         case ERROR_NO_SYSTEM_RESOURCES:
@@ -1020,25 +1024,68 @@ int tt_dma_get_noc_addr(tt_dma_t* dma, uint64_t* out_noc_addr) {
     return -ENOSYS;
 }
 
+int tt_windows_can_pin_pages(tt_device_t* dev, int* out_can_pin) {
+    if (dev == NULL || out_can_pin == NULL) {
+        return -EINVAL;
+    }
+    *out_can_pin = 0;
+
+    TTWIND_DEVICE_INFO_OUT info;
+    int err = get_device_info(dev, &info);
+    if (err == 0) {
+        *out_can_pin = (info.Flags & TTWIND_DEVICE_CAN_PIN) != 0;
+    }
+    return err;
+}
+
+/* The driver pins only behind an IOMMU, so the memory never has to be contiguous (TT_DMA_FLAG_CONTIGUOUS).
+ * The PCIe tile of Blackhole sends NOC addresses below 1 << 58 to the host unchanged, so the DMA address is
+ * the NOC address as well (TT_DMA_FLAG_NOC and _NOC_TOP_DOWN). */
 int tt_pin_pages(tt_device_t* dev, void* addr, size_t len, int flags, uint64_t* out_dma_addr, uint64_t* out_noc_addr) {
-    (void)dev;
-    (void)addr;
-    (void)len;
-    (void)flags;
+    const int known =
+        TT_DMA_FLAG_NOC | TT_DMA_FLAG_NOC_TOP_DOWN | TT_DMA_FLAG_CONTIGUOUS | TT_DMA_FLAG_READ_ONLY;
+
     if (out_dma_addr) {
         *out_dma_addr = 0;
     }
     if (out_noc_addr) {
         *out_noc_addr = 0;
     }
-    return -ENOSYS;
+    if (dev == NULL || len == 0 || ((uintptr_t)addr & 0xFFFu) != 0 || (len & 0xFFFu) != 0 || (flags & ~known) != 0) {
+        return -EINVAL;
+    }
+
+    TTWIND_PIN_MEMORY_IN in;
+    TTWIND_PIN_MEMORY_OUT out;
+    memset(&in, 0, sizeof(in));
+    memset(&out, 0, sizeof(out));
+    in.UserVa = (uintptr_t)addr;
+    in.Length = len;
+    in.Flags = (flags & TT_DMA_FLAG_READ_ONLY) ? TTWIND_PIN_READ_ONLY : 0;
+
+    int err = ttwind_ioctl(dev->handle, IOCTL_TTWIND_PIN_MEMORY, &in, sizeof(in), &out, sizeof(out));
+    if (err != 0) {
+        return err;
+    }
+    if (out_dma_addr) {
+        *out_dma_addr = out.CardAddress;
+    }
+    if (out_noc_addr && (flags & (TT_DMA_FLAG_NOC | TT_DMA_FLAG_NOC_TOP_DOWN))) {
+        *out_noc_addr = out.CardAddress;
+    }
+    return 0;
 }
 
 int tt_unpin_pages(tt_device_t* dev, void* addr, size_t len) {
-    (void)dev;
-    (void)addr;
-    (void)len;
-    return -ENOSYS;
+    if (dev == NULL) {
+        return -EINVAL;
+    }
+
+    TTWIND_UNPIN_MEMORY_IN in;
+    memset(&in, 0, sizeof(in));
+    in.UserVa = (uintptr_t)addr;
+    in.Length = len;
+    return ttwind_ioctl(dev->handle, IOCTL_TTWIND_UNPIN_MEMORY, &in, sizeof(in), NULL, 0);
 }
 
 /* Kernel-performed scalar NOC access (the Quasar access path). tt-wind has no such ioctl, so valid

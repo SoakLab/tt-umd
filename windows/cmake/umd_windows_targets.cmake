@@ -328,8 +328,9 @@ if(TT_UMD_BUILD_TESTS)
 
     # Tests built on fork()/waitpid(), POSIX signals, eventfd, /dev/shm, /proc, perf_event or Unix domain
     # sockets, or on the Linux-only sources removed from tt-umd-base above.
-    # The driver for Windows has no write that the kernel does when a program ends (NOC cleanup).
-    tt_win_remove_sources(api_tests test_sysmem_manager.cpp test_warm_reset.cpp test_frame_pointer.cpp test_noc_cleanup_write.cpp)
+    # The driver for Windows has no write that the kernel does when a program ends (NOC cleanup), and no buffer
+    # for the DMA engine of the card.
+    tt_win_remove_sources(api_tests test_dma_zero_copy_async.cpp test_warm_reset.cpp test_frame_pointer.cpp test_noc_cleanup_write.cpp)
     tt_win_remove_sources(
         baremetal_tests
         test_kmd_lib_events.cpp

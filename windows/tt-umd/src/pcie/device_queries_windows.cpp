@@ -48,7 +48,7 @@ PcieDeviceInfo get_tt_device_pcie_info(int device_number) {
     info.numa_node = -1;  // not exposed by the driver yet
     info.physical_slot = device.physical_slot;
     info.lane_count = device.get_current_link_width();
-    info.iommu_enabled = false;
+    info.iommu_enabled = PCIDevice::detect_iommu(device);
     return info;
 }
 

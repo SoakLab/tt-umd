@@ -6,18 +6,22 @@
 
 // Windows implementation of silicon_sysmem_manager.cpp, backed by the tt-wind kernel-mode driver.
 //
-// tt-wind allocates one physically contiguous buffer when the device starts and arms outbound iATU
-// region 0 for it itself (again after every reset), so there is nothing for user mode to pin. UMD asks
+// The host memory channels are the driver's: tt-wind allocates one physically contiguous buffer when the device
+// starts and arms outbound iATU region 0 for it itself (again after every reset). UMD asks
 // where the buffer is (QUERY_SYSMEM) and maps it into the process (MAP_SYSMEM). Every process that uses
 // the device maps the same buffer, like the hugepage files of the Linux backend without an IOMMU.
 //
 // When the driver reports no sysmem (total_size == 0: the contiguous allocation, the iATU arming or the
 // loopback check failed), this behaves like Linux with no hugepages installed: get_max_buffer_count()
 // logs why and returns 0, so the chip starts without host memory channels.
+//
+// Behind an IOMMU the driver also gives the device access to memory of the program (PIN_MEMORY), for
+// allocate_buffer() and map_user_buffer().
 
 #include "system_memory/silicon_sysmem_manager.hpp"
 
 #include <fmt/format.h>
+#include <malloc.h>
 
 #include <algorithm>
 #include <cerrno>
@@ -36,6 +40,8 @@
 namespace tt::umd {
 
 namespace {
+
+constexpr size_t PAGE_SIZE = 4096;
 
 // The driver's buffer, or nullopt (with the reason in the log) if there is none to use.
 std::optional<tt_sysmem_info_t> query_sysmem(PCIDevice& pci_device) {
@@ -71,10 +77,11 @@ SiliconSysmemManager::SiliconSysmemManager(PCIDevice* pci_device, int communicat
     pcie_base_ = get_pcie_base_for_arch(pci_device_->get_arch());
 }
 
-bool SiliconSysmemManager::is_read_only_page_pinning_supported() const { return false; }
+bool SiliconSysmemManager::is_read_only_page_pinning_supported() const {
+    return pci_device_->is_read_only_page_pinning_supported();
+}
 
-// tt-wind has no interface to pin memory of the program.
-bool SiliconSysmemManager::is_user_buffer_mapping_supported() const { return false; }
+bool SiliconSysmemManager::is_user_buffer_mapping_supported() const { return pci_device_->is_iommu_enabled(); }
 
 std::optional<size_t> SiliconSysmemManager::get_max_buffer_count(size_t size) const {
     // Channels lie CHANNEL_STRIDE apart. A driver short of contiguous memory makes its last channel smaller;
@@ -156,21 +163,66 @@ std::unique_ptr<SysmemBuffer> SiliconSysmemManager::allocate_channel_buffer(uint
     }
 }
 
-// The driver's only buffer belongs to the host memory channels, and tt-wind can neither allocate more nor pin
-// memory of the program, so the two general entry points stay unsupported.
-std::unique_ptr<SysmemBuffer> SiliconSysmemManager::allocate_buffer(size_t /*size*/, bool /*bind_to_noc*/) {
-    UMD_THROW(
-        error::RuntimeError,
-        "Allocating host memory for the device is not yet supported on Windows: the tt-wind driver provides only the "
-        "host memory channels.");
+std::unique_ptr<SysmemBuffer> SiliconSysmemManager::allocate_buffer(size_t size, bool bind_to_noc) {
+    // Whole pages of its own, and zeroed like those of mmap().
+    const size_t allocated_size = (size + PAGE_SIZE - 1) & ~(PAGE_SIZE - 1);
+    void* memory = _aligned_malloc(allocated_size, PAGE_SIZE);
+    UMD_ASSERT(memory != nullptr, error::RuntimeError, fmt::format("No memory for a buffer of {:#x} bytes.", size));
+    std::memset(memory, 0, allocated_size);
+    const SysmemBuffer::Deleter free_memory = [](void* base) { _aligned_free(base); };
+    try {
+        return pin_and_wrap(memory, size, bind_to_noc, DeviceBufferAccess::READ_WRITE, free_memory, /*hugepage=*/false);
+    } catch (...) {
+        free_memory(memory);
+        throw;
+    }
 }
 
 std::unique_ptr<SysmemBuffer> SiliconSysmemManager::map_user_buffer(
-    void* /*user_ptr*/, size_t /*size*/, bool /*bind_to_noc*/, DeviceBufferAccess /*device_access*/) {
-    UMD_THROW(
-        error::RuntimeError,
-        "Mapping memory of the program for the device is not yet supported on Windows: the tt-wind driver cannot pin "
-        "it. Check is_user_buffer_mapping_supported() first.");
+    void* user_ptr, size_t size, bool bind_to_noc, DeviceBufferAccess device_access) {
+    // The caller owns this memory, so the buffer only unpins it.
+    return pin_and_wrap(user_ptr, size, bind_to_noc, device_access, {}, /*hugepage=*/false);
+}
+
+// Pins whole pages around the buffer. The buffer itself gets the device address of the caller's first byte.
+std::unique_ptr<SysmemBuffer> SiliconSysmemManager::pin_and_wrap(
+    void* buffer_va,
+    size_t buffer_size,
+    const bool bind_to_noc,
+    DeviceBufferAccess device_access,
+    SysmemBuffer::Deleter release_backing_memory,
+    const bool /*hugepage*/) {
+    const uintptr_t offset = reinterpret_cast<uintptr_t>(buffer_va) % PAGE_SIZE;
+    void* base = static_cast<uint8_t*>(buffer_va) - offset;
+    const size_t pinned_size = (offset + buffer_size + PAGE_SIZE - 1) & ~(PAGE_SIZE - 1);
+
+    const uint64_t address = pci_device_->map_for_dma(base, pinned_size, device_access) + offset;
+    const auto unpin = [pci_device = pci_device_, base, pinned_size] {
+        try {
+            pci_device->unmap_for_dma(base, pinned_size);
+        } catch (const std::exception& e) {
+            log_warning(LogUMD, "{}", e.what());
+        }
+    };
+    try {
+        return create_buffer(
+            buffer_va,
+            buffer_size,
+            address,
+            communication_id_,
+            [unpin, base, release = std::move(release_backing_memory)](void*) {
+                unpin();
+                if (release) {
+                    release(base);
+                }
+            },
+            bind_to_noc ? std::optional<uint64_t>(address) : std::nullopt,  // see tt_pin_pages()
+            device_access,
+            SysmemBuffer::NocBinder{});
+    } catch (...) {
+        unpin();
+        throw;
+    }
 }
 
 }  // namespace tt::umd

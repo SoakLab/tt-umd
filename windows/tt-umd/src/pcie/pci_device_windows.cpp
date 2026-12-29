@@ -226,9 +226,28 @@ PciDeviceInfo PCIDevice::read_device_info(const std::string &device_path) {
         std::nullopt /* physical_slot: not exposed on Windows */};
 }
 
-// tt-wind does not put the host behind an IOMMU on the device's behalf; DMA remapping status is
-// not queryable from user mode here yet.
-bool PCIDevice::detect_iommu(const PciDeviceInfo & /*device_info*/) { return false; }
+// PciDeviceInfo does not say which device to ask, so look for the one at this address of the bus.
+bool PCIDevice::detect_iommu(const PciDeviceInfo &device_info) {
+    for (int device_number : enumerate_devices()) {
+        tt_device_t *dev_handle = nullptr;
+        if (tt_device_open(std::to_string(device_number).c_str(), &dev_handle, 0) != 0) {
+            continue;
+        }
+        tt_device_attrs_t attrs{};
+        int can_pin = 0;
+        const bool found = tt_device_get_attrs(dev_handle, &attrs) == 0 && attrs.pci_domain == device_info.pci_domain &&
+                           attrs.pci_bus == device_info.pci_bus && attrs.pci_device == device_info.pci_device &&
+                           attrs.pci_function == device_info.pci_function;
+        if (found) {
+            tt_windows_can_pin_pages(dev_handle, &can_pin);
+        }
+        tt_device_close(dev_handle);
+        if (found) {
+            return can_pin != 0;
+        }
+    }
+    return false;
+}
 
 // The driver does not report the negotiated link width yet ("can't be determined" per the API).
 // The PnP property DEVPKEY_PciDevice_CurrentLinkWidth of the device node would provide it.
@@ -243,7 +262,7 @@ PCIDevice::PCIDevice(int pci_device_number) :
     arch(info.get_arch()),
     kmd_version(read_kmd_version()),
     // pci_device_file_desc stays -1: no POSIX fd on Windows; all access goes through tt_device_handle.
-    iommu_enabled(false) {
+    iommu_enabled(detect_iommu(info)) {
     // The destructor does not run for a constructor that throws, so release whatever was acquired before the throw.
     try {
         construct_resources();
@@ -344,22 +363,43 @@ uint64_t PCIDevice::map_for_hugepage(void * /*buffer*/, size_t /*size*/) {
     throw_not_supported("PCIDevice::map_for_hugepage");
 }
 
+// The address the driver gives is both: see tt_pin_pages().
 std::pair<uint64_t, uint64_t> PCIDevice::map_buffer_to_noc(
-    void * /*buffer*/, size_t /*size*/, DeviceBufferAccess /*device_access*/) {
-    throw_not_supported("PCIDevice::map_buffer_to_noc");
+    void *buffer, size_t size, DeviceBufferAccess device_access) {
+    const uint64_t address = map_for_dma(buffer, size, device_access);
+    return {address, address};
 }
 
 std::pair<uint64_t, uint64_t> PCIDevice::map_hugepage_to_noc(void * /*hugepage*/, size_t /*size*/) {
     throw_not_supported("PCIDevice::map_hugepage_to_noc");
 }
 
-uint64_t PCIDevice::map_for_dma(void * /*buffer*/, size_t /*size*/, DeviceBufferAccess /*device_access*/) {
-    throw_not_supported("PCIDevice::map_for_dma");
+uint64_t PCIDevice::map_for_dma(void *buffer, size_t size, DeviceBufferAccess device_access) {
+    const int flags = device_access == DeviceBufferAccess::READ_ONLY ? TT_DMA_FLAG_READ_ONLY : TT_DMA_FLAG_NONE;
+    uint64_t address = 0;
+    const int err = tt_pin_pages(tt_device_handle, buffer, size, flags, &address, nullptr);
+    if (err != 0) {
+        UMD_THROW(
+            error::RuntimeError,
+            fmt::format(
+                "Failed to pin {:#x} bytes at {} for the device: {}.{}",
+                size,
+                buffer,
+                strerror(-err),
+                is_iommu_enabled() ? "" : " This needs the IOMMU; `ttwind-info` says whether the card is behind it."));
+    }
+    return address;
 }
 
-bool PCIDevice::is_read_only_page_pinning_supported() const { return false; }
+bool PCIDevice::is_read_only_page_pinning_supported() const { return is_iommu_enabled(); }
 
-void PCIDevice::unmap_for_dma(void * /*buffer*/, size_t /*size*/) { throw_not_supported("PCIDevice::unmap_for_dma"); }
+void PCIDevice::unmap_for_dma(void *buffer, size_t size) {
+    const int err = tt_unpin_pages(tt_device_handle, buffer, size);
+    if (err != 0) {
+        UMD_THROW(
+            error::RuntimeError, fmt::format("Failed to unpin {:#x} bytes at {}: {}.", size, buffer, strerror(-err)));
+    }
+}
 
 SemVer PCIDevice::read_kmd_version() { return get_kmd_version(); }
 

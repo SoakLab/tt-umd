@@ -660,6 +660,7 @@ TEST(ApiSysmemManager, NocBaseIsTheSysmemWindowStart) {
     }
 }
 
+#ifndef _WIN32  // mmap() of a file
 TEST(ApiSysmemManager, ReadOnlySharedFileMapping) {
     std::unique_ptr<Cluster> cluster = test_utils::make_default_test_cluster();
     if (cluster->get_target_mmio_device_ids().empty()) {
@@ -743,6 +744,7 @@ TEST(ApiSysmemManager, ReadOnlySharedFileMapping) {
     EXPECT_EQ(munmap(mapping, mapping_size), 0);
     EXPECT_EQ(close(read_only_fd), 0);
 }
+#endif
 
 // The zero-copy error-path tests below use the write direction, so on Blackhole, which has no D2H DMA, only the
 // check under test can throw. The checks fire before any transfer, so they run with and without an IOMMU.

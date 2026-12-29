@@ -113,6 +113,18 @@ int tt_windows_query_sysmem(tt_device_t* dev, tt_sysmem_info_t* out_info);
 int tt_windows_map_sysmem(tt_device_t* dev, uint64_t offset, uint64_t length, void** out_va);
 
 /**
+ * @brief Can tt_pin_pages() give the card access to memory of this program?
+ *
+ * Only if Windows has put the card behind the IOMMU, which takes Windows 11
+ * 24H2, an IOMMU that is switched on in the BIOS, and tt-wind 100.4.10.0.
+ *
+ * @param dev Device handle
+ * @param out_can_pin 1 if it can, 0 if not (also with an older driver)
+ * @return 0 on success, negative error code on failure
+ */
+int tt_windows_can_pin_pages(tt_device_t* dev, int* out_can_pin);
+
+/**
  * @brief Tell the driver how much of the card this program uses.
  *
  * For Task Manager and other monitors: programs hand out the card's memory and

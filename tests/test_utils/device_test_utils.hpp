@@ -122,6 +122,9 @@ inline std::string convert_to_comma_separated_string(const std::unordered_set<T>
 }
 
 inline bool is_iommu_available() {
+#ifdef _WIN32
+    return false;  // The tests ask this for the number of host memory channels. tt-wind has one, IOMMU or not.
+#endif
     const std::vector<int> pci_device_ids = PCIDevice::enumerate_devices();
     return !pci_device_ids.empty() && get_tt_device_pcie_info(pci_device_ids.front()).iommu_enabled;
 }
