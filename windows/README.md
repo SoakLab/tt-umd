@@ -48,7 +48,7 @@ To see the difference yourself: `git diff 4199949e p100-p150`.
 | `49ed69f2` | [Load and memory of the card](#load-and-memory-of-the-card) for Task Manager |
 | `27421e01`, `a9fb3a77` | The Python module on Windows, its package with all licences, and this guide |
 
-The branch `p100-p150-v2` has the first three on tt-umd 0.9.13, for the tt-metal of this port.
+The branch `p100-p150-v2` has the first three on tt-umd 0.9.13, for the tt-metal 0.81 of this port. Its tt-metal 0.86 uses the branch `p100-p150`.
 
 ### Errors that say what is wrong
 
