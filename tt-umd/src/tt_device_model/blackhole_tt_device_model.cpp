@@ -4,6 +4,7 @@
 
 #include "tt_device_model/blackhole_tt_device_model.hpp"
 
+#include <tt-logger/tt-logger.hpp>
 #include <utility>
 
 #include "device_events/kmd_device_event_reader.hpp"
@@ -18,6 +19,9 @@
 #include "tt_device/protocol/pcie_protocol.hpp"
 #include "tt_device/reset/classic_tile_risc_reset.hpp"
 #include "tt_device_model/soc_arch_descriptor_resolver.hpp"
+#ifdef _WIN32
+#include "tt-kmd-lib/tt_kmd_lib_windows.h"
+#endif
 
 namespace tt::umd {
 
@@ -53,6 +57,17 @@ BlackholeTTDeviceModel::BlackholeTTDeviceModel(
     // translation state the firmware reads, so it comes after both.
     hang_detector_ = std::make_unique<BlackholeHangDetector>(
         protocol_.get(), pcie->make_noc_probe_reader(), device_firmware_->get_noc_translation_enabled());
+#ifdef _WIN32
+    // Each further read of a hung card can stop the PC. Only this program knows of the hang: tell the driver,
+    // which then takes the card away from every program, this one included.
+    hang_detector_->set_hang_observer([pinning_device] {
+        log_error(
+            LogUMD,
+            "The card has stopped answering. No program can use it until it is reset or the PC has been switched off "
+            "and on again.");
+        tt_windows_report_hang(pinning_device->get_tt_device_handle());
+    });
+#endif
 }
 
 // Out-of-line: the unique_ptr members hold forward-declared types, whose deleters need a

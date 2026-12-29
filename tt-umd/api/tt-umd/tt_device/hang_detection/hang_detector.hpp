@@ -6,7 +6,9 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
 #include <optional>
+#include <utility>
 
 #include "tt-umd/arch/architecture_registers.hpp"
 #include "tt-umd/types/noc_id.hpp"
@@ -34,12 +36,20 @@ public:
     std::optional<bool> is_bus_hung(uint32_t data_read = HANG_READ_VALUE);
     std::optional<bool> is_noc_hung(NocId noc);
 
+    // Called each time one of the checks above finds a hang, whoever asked.
+    void set_hang_observer(std::function<void()> observer) { hang_observer_ = std::move(observer); }
+
 protected:
     // Arch-specific implementations.
     virtual uint32_t read_hang_check_reg_via_bus() = 0;
     virtual uint32_t read_hang_check_reg_via_noc(NocId noc) = 0;
     virtual bool is_bus_available() const = 0;
     virtual bool is_noc_available() const = 0;
+
+private:
+    bool report(bool hung) const;
+
+    std::function<void()> hang_observer_;
 };
 
 }  // namespace tt::umd

@@ -128,6 +128,21 @@ int tt_windows_map_sysmem(tt_device_t* dev, uint64_t offset, uint64_t length, vo
  */
 int tt_windows_report_use(tt_device_t* dev, uint64_t memory_used, uint32_t busy_per_mille);
 
+/**
+ * @brief Tell the driver that the card has stopped answering.
+ *
+ * The driver believes it without looking, because each read of a hung card can
+ * stop the PC. It takes the BARs and TLB windows away from all programs, so an
+ * access through them is an access violation from then on, and lets nobody use
+ * the card until it has been reset or started anew. Call it only after a check
+ * such as HangDetector's.
+ *
+ * @param dev Device handle; it can still ask for a reset afterwards
+ * @return 0 on success, also if the driver knew already; negative error code on
+ *         failure, which includes a driver before 100.4.9.0
+ */
+int tt_windows_report_hang(tt_device_t* dev);
+
 /** What a TLB window is used for. */
 enum tt_windows_tlb_direction {
     TT_WINDOWS_TLB_BOTH,  /**< Reads and writes, or not known. */

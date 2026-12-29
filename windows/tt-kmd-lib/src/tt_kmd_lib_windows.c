@@ -658,6 +658,16 @@ int tt_windows_report_use(tt_device_t* dev, uint64_t memory_used, uint32_t busy_
     return ttwind_ioctl(dev->handle, IOCTL_TTWIND_SET_USE, &in, sizeof(in), NULL, 0);
 }
 
+int tt_windows_report_hang(tt_device_t* dev) {
+    if (dev == NULL) {
+        return -EINVAL;
+    }
+
+    TTWIND_REPORT_HANG_IN in;
+    memset(&in, 0, sizeof(in));
+    return ttwind_ioctl(dev->handle, IOCTL_TTWIND_REPORT_HANG, &in, sizeof(in), NULL, 0);
+}
+
 int tt_windows_map_sysmem(tt_device_t* dev, uint64_t offset, uint64_t length, void** out_va) {
     if (out_va != NULL) {
         *out_va = NULL;

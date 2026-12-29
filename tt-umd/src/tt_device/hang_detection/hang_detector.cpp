@@ -17,7 +17,7 @@ std::optional<bool> HangDetector::is_bus_hung(uint32_t data_read) {
     if (!is_bus_available()) {
         return std::nullopt;
     }
-    return read_hang_check_reg_via_bus() == HANG_READ_VALUE;
+    return report(read_hang_check_reg_via_bus() == HANG_READ_VALUE);
 }
 
 std::optional<bool> HangDetector::is_noc_hung(NocId noc) {
@@ -26,7 +26,14 @@ std::optional<bool> HangDetector::is_noc_hung(NocId noc) {
     }
     NocIdSwitcher switcher(noc);
     auto result = read_hang_check_reg_via_noc(noc);
-    return result == HANG_READ_VALUE;
+    return report(result == HANG_READ_VALUE);
+}
+
+bool HangDetector::report(bool hung) const {
+    if (hung && hang_observer_) {
+        hang_observer_();
+    }
+    return hung;
 }
 
 }  // namespace tt::umd
